@@ -199,7 +199,7 @@ async function api(path, options = {}) {
   const data = text ? JSON.parse(text) : {};
   if (!response.ok) {
     if (response.status === 401) {
-      const key = window.prompt(t("api.keyPrompt", {}, "Введите API key для RAG sidecar"), state.apiKey);
+      const key = window.prompt(t("api.keyPrompt", {}, "Введите API key для RLM sidecar"), state.apiKey);
       if (key !== null) {
         state.apiKey = key.trim();
         window.localStorage.setItem("ziRagApiKey", state.apiKey);

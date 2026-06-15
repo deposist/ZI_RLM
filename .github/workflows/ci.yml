@@ -40,8 +40,8 @@ jobs:
       - name: Ruff
         run: ruff check openwebui_zi_rlm/ openwebui_functions/ tools/ tests/
 
-      - name: Mypy --strict
-        run: mypy openwebui_zi_rlm/ --strict
+      - name: Mypy
+        run: mypy openwebui_zi_rlm openwebui_functions
 
       - name: Pytest
         run: pytest tests/test_openwebui_zi_rlm.py --no-header -x

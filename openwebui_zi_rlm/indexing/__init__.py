@@ -1,4 +1,4 @@
-"""Indexing primitives for the enhanced RAG sidecar."""
+"""Indexing primitives for the ZI_RLM retrieval subsystem."""
 
 from .extraction import collect_supported_files
 

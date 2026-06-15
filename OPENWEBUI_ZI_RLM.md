@@ -1,7 +1,9 @@
 # OpenWebUI RLM Sidecar
 
-This is an isolated RAG sidecar for OpenWebUI. It does not modify OpenWebUI
-sources and does not import or reuse `app_final` storage.
+This is an isolated RLM sidecar for OpenWebUI. It includes a RAG retrieval
+subsystem, but the sidecar also owns restricted-runtime RLM, Deep RAG,
+Compliance Check, chat attachment indexing, and OCR. It does not modify
+OpenWebUI sources and does not import or reuse `app_final` storage.
 
 ## Run
 

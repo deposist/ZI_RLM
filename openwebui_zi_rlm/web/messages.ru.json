@@ -14,7 +14,7 @@
   "actions.reset": "Сбросить",
   "actions.save": "Сохранить",
   "actions.upload": "Загрузить",
-  "api.keyPrompt": "Введите API key для RAG sidecar",
+  "api.keyPrompt": "Введите API key для RLM sidecar",
   "confirm.deleteDocument": "Удалить документ из индекса?",
   "confirm.deleteDocuments": "Удалить выбранные документы из индекса \"{label}\": {count}?",
   "confirm.deleteIndex": "Удалить индекс \"{label}\" и все его документы?",

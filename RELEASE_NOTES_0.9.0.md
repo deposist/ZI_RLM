@@ -1,8 +1,10 @@
 # ZI_RLM 0.9.0
 
-First public release of ZI_RLM: an external RAG sidecar for OpenWebUI that runs
+First public release of ZI_RLM: an external RLM sidecar for OpenWebUI that runs
 as a separate FastAPI service and integrates through one OpenWebUI Function
-filter. OpenWebUI sources do not need to be patched.
+filter. It includes hybrid RAG retrieval, restricted-runtime RLM, Deep RAG,
+Compliance Check, and chat attachment indexing without patching OpenWebUI
+sources.
 
 ## Highlights
 

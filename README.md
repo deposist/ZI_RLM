@@ -1,10 +1,14 @@
-# ZI_RLM — External RAG sidecar for OpenWebUI
+# ZI_RLM — External RLM sidecar for OpenWebUI
 
 [![CI](https://github.com/deposist/ZI_RLM/actions/workflows/ci.yml/badge.svg)](https://github.com/deposist/ZI_RLM/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-see%20LICENSE-informational)](LICENSE)
 
-ZI_RLM is a standalone FastAPI service that adds production-grade retrieval-augmented generation (RAG) to OpenWebUI **without patching its sources**. Integration happens through one OpenWebUI Function filter, so upgrades to OpenWebUI do not break the sidecar and the sidecar can be upgraded independently.
+ZI_RLM is a standalone FastAPI RLM sidecar for OpenWebUI. It combines hybrid
+RAG retrieval, restricted-runtime multi-step analysis, Deep RAG, Compliance
+Check, chat attachment indexing, and OCR **without patching OpenWebUI
+sources**. Integration happens through one OpenWebUI Function filter, so
+OpenWebUI and the sidecar can be upgraded independently.
 
 > 🇷🇺 Краткое русское резюме — внизу страницы. Полная операционная документация: [`OPENWEBUI_ZI_RLM.md`](OPENWEBUI_ZI_RLM.md).
 
@@ -402,7 +406,7 @@ See [`LICENSE`](LICENSE).
 
 ## 🇷🇺 Краткое резюме
 
-ZI_RLM — внешний RAG-сайдкар для OpenWebUI. Не патчит исходники OpenWebUI: всё подключается через одну Function (`openwebui_functions/zi_rlm_filter.py`). Поверх FAISS+BM25 даёт гибридный поиск, multi-pass deep-анализ (`/deep`), проверку документов на НМД (`/check`), индексацию вложений чата в отдельный per-chat индекс. UI на двух языках, OCR на GPU/CPU, поддержка `.doc/.docx/.xls/.xlsx/.pdf/.msg/.rtf/.odt/.txt/.md` и т.п.
+ZI_RLM — внешний RLM-сайдкар для OpenWebUI. Не патчит исходники OpenWebUI: всё подключается через одну Function (`openwebui_functions/zi_rlm_filter.py`). Внутри есть гибридный RAG-поиск FAISS+BM25, restricted-runtime RLM, multi-pass deep-анализ (`/deep`), проверка документов на НМД (`/check`), индексация вложений чата в отдельный per-chat индекс. UI на двух языках, OCR на GPU/CPU, поддержка `.doc/.docx/.xls/.xlsx/.pdf/.msg/.rtf/.odt/.txt/.md` и т.п.
 
 Запуск:
 

@@ -481,9 +481,9 @@ class Filter:
                 return json.loads(response.read().decode("utf-8") or "{}")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"RAG sidecar HTTP {exc.code}: {detail}") from exc
+            raise RuntimeError(f"RLM sidecar HTTP {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
-            raise RuntimeError(f"RAG sidecar unavailable: {exc}") from exc
+            raise RuntimeError(f"RLM sidecar unavailable: {exc}") from exc
 
     def _post_json(
         self, path: str, payload: dict[str, Any], timeout_sec: int | None = None
@@ -634,9 +634,9 @@ class Filter:
                 return json.loads(response.read().decode("utf-8") or "{}")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"RAG sidecar HTTP {exc.code}: {detail}") from exc
+            raise RuntimeError(f"RLM sidecar HTTP {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
-            raise RuntimeError(f"RAG sidecar unavailable: {exc}") from exc
+            raise RuntimeError(f"RLM sidecar unavailable: {exc}") from exc
 
     def _sidecar_admin_config(self) -> dict[str, Any]:
         if not getattr(self.valves, "sync_sidecar_admin_config", True):

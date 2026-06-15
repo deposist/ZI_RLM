@@ -14,7 +14,7 @@
   "actions.reset": "Reset",
   "actions.save": "Save",
   "actions.upload": "Upload",
-  "api.keyPrompt": "Enter the RAG sidecar API key",
+  "api.keyPrompt": "Enter the RLM sidecar API key",
   "confirm.deleteDocument": "Delete this document from the index?",
   "confirm.deleteDocuments": "Delete selected documents from index \"{label}\": {count}?",
   "confirm.deleteIndex": "Delete index \"{label}\" and all of its documents?",
