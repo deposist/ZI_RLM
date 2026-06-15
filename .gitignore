@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+openwebui_zi_rlm_storage/
+**/openwebui_zi_rlm_storage/
+*.sqlite
+*.sqlite-*
+uploads/
+indexes/
+
+.env
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+openwebui_zi_rlm_bundle.zip
+
+# Internal review/planning notes (not for public repo)
+REVIEW_PLAN.md
+REVIEW_PROMPT*.md
+RLM_CONTEXT.md
+.agents/
+.codex/
+
+# Keep future draft notes local until that version is actually released
+RELEASE_NOTES_0.9.1.md
