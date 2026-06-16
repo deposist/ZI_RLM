@@ -4,11 +4,19 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-see%20LICENSE-informational)](LICENSE)
 
-ZI_RLM is a standalone FastAPI RLM sidecar for OpenWebUI. It combines hybrid
-RAG retrieval, a true **Recursive Language Model** (sandboxed code REPL with
-recursive self-querying), Deep RAG, Compliance Check, chat attachment indexing,
-and OCR **without patching OpenWebUI sources**. Integration happens through one
-OpenWebUI Function filter, so OpenWebUI and the sidecar can be upgraded
+ZI_RLM is a standalone FastAPI **Recursive Language Model (RLM) sidecar** for
+OpenWebUI. Its core is a true RLM: the whole corpus is loaded into a `PROMPT`
+variable inside a sandboxed Python REPL, and the model **writes code** to inspect,
+slice and **recursively sub-query itself** over the data (`llm_query`/`rlm`) —
+beating context-window limits and enabling whole-corpus reasoning (counting,
+exhaustive extraction, cross-referencing) that top-k RAG structurally cannot do.
+
+Around that core ZI_RLM ships a full **hybrid RAG retrieval layer** (FAISS + BM25)
+that both **feeds the RLM its corpus** and powers the faster modes — Deep
+multi-pass RAG, NMD Compliance Check, per-chat attachment indexing and OCR. So you
+get one system with a spectrum of modes, from a sub-second lookup to a recursive
+whole-corpus investigation — all **without patching OpenWebUI sources**, wired in
+through a single Function filter, so OpenWebUI and the sidecar upgrade
 independently.
 
 > 🇷🇺 Краткое русское резюме — внизу страницы.
@@ -23,11 +31,11 @@ independently.
 
 ## Why ZI_RLM
 
-Native OpenWebUI Knowledge is fine for small, single-collection setups but quickly hits limits on real corpora: weak retrieval quality on long Russian documents, no hybrid lexical+dense search, no per-chat attachment isolation, no NMD-style compliance workflow, no multi-pass deep analysis. ZI_RLM fixes those without forking OpenWebUI:
+Native OpenWebUI Knowledge is one-shot top-k RAG: it pre-selects a few chunks and hopes the answer is in them. That structurally fails when a question needs the *whole* corpus — counting every occurrence, exhaustive extraction, cross-referencing tables — or when retrieval quality on long Russian documents is weak. ZI_RLM is built around the Recursive Language Model to lift that ceiling, and keeps a strong retrieval layer for everything that doesn't need it — without forking OpenWebUI:
 
-- **Hybrid retrieval out of the box.** Dense FAISS (`IndexFlatIP` → `IndexHNSWFlat` auto-switch above 50 000 chunks) fused with SQLite FTS5 BM25 via Reciprocal Rank Fusion. MMR top-K selection, optional cross-encoder rerank, optional LLM query expansion (HyDE / multi-query).
-- **Deep multi-pass RAG.** `/analyze` retrieves a wide candidate set, splits it into batches, asks the chat model to extract facts per batch, then synthesizes a final answer. Streamed via SSE so OpenWebUI shows live progress.
-- **Recursive Language Model.** `/rlm/repl` implements the RLM paradigm (Zhang et al., MIT CSAIL, arXiv:2512.24601): the corpus lives in a `PROMPT` variable inside a sandboxed Python REPL, and the model writes code to inspect, slice, and recursively sub-query itself (`llm_query`/`rlm`) over the data. Only code results re-enter context, beating context-window limits and enabling whole-corpus aggregation that top-k RAG cannot do. Untrusted code runs network-isolated in **Docker** (default) or rootless **bubblewrap**.
+- **Recursive Language Model at the core.** `/rlm/repl` (chat command `/srlm`) implements the RLM paradigm (Zhang et al., MIT CSAIL, arXiv:2512.24601): the corpus lives in a `PROMPT` variable inside a sandboxed Python REPL, and the model **writes code** to grep/slice/aggregate it and **recursively sub-queries itself** (`llm_query`/`rlm`) on the slices. Only code results re-enter context — so it reasons over a corpus far larger than its context window and aggregates across the whole of it, which top-k RAG cannot. Untrusted code runs network-isolated in **Docker** (default) or rootless **bubblewrap**, with CPU/memory/PID limits.
+- **Hybrid retrieval layer (feeds the RLM, and serves fast lookups).** Dense FAISS (`IndexFlatIP` → `IndexHNSWFlat` auto-switch above 50 000 chunks) fused with SQLite FTS5 BM25 via Reciprocal Rank Fusion. MMR top-K selection, optional cross-encoder rerank, optional LLM query expansion (HyDE / multi-query). This is both the `source=rag` corpus loader for the RLM and the sub-second answer path for ordinary questions.
+- **Deep multi-pass RAG.** `/analyze` retrieves a wide candidate set, splits it into batches, asks the chat model to extract facts per batch, then synthesizes a final answer. Streamed via SSE so OpenWebUI shows live progress. The reliable middle ground between a plain lookup and a full RLM run.
 - **Compliance Check.** `/compliance/analyze` verifies attached documents against an NMD index with section-level retrieval, JSON matrix, citations and per-file report. Wall-clock-bounded.
 - **Per-chat attachment indexing.** Files attached to an OpenWebUI chat are auto-indexed into a per-chat sidecar index `owui_chat_<chat_id>`. Native OpenWebUI Knowledge can stay disabled for those models to avoid double-RAG.
 - **Locator-aware citations.** Chunks carry source locators (`пункт 3.1`, `абз. 12`, `стр. 4`, `лист`/`строка` for spreadsheets, message body and supported attachments for `.msg`).
@@ -42,10 +50,10 @@ Native OpenWebUI Knowledge is fine for small, single-collection setups but quick
 ┌─────────────────────┐    HTTP (X-API-Key)    ┌──────────────────────────────┐
 │   OpenWebUI         │ ─────────────────────► │ ZI_RLM sidecar (FastAPI)     │
 │                     │                        │                              │
-│ Function filter     │ ◄───── results ─────── │  /retrieve  /analyze         │
-│ zi_rlm_filter.py    │                        │  /compliance/analyze         │
-│                     │ ─── multipart upload ─►│  /chat-attachments/index     │
-└─────────────────────┘                        │  /indexes /jobs /config /ui  │
+│ Function filter     │ ◄───── results ─────── │  /rlm/repl   Recursive LM    │
+│ zi_rlm_filter.py    │                        │  /analyze    Deep RAG        │
+│                     │ ─── multipart upload ─►│  /retrieve   /compliance     │
+└─────────────────────┘                        │  /chat-attachments /jobs /ui │
                                                └──────────────┬───────────────┘
                                                               │
                                   ┌───────────────────────────┼────────────────────────────┐
@@ -56,6 +64,10 @@ Native OpenWebUI Knowledge is fine for small, single-collection setups but quick
                           │ OpenAI-compat. │       │                     │       │ FTS5 + uploads    │
                           └────────────────┘       └─────────────────────┘       └───────────────────┘
 ```
+
+The Recursive LM executes model-written code in an **isolated Docker / bubblewrap
+sandbox** (no network, CPU/memory/PID-limited) — one ephemeral environment per
+iteration. Details in [Recursive Language Model](#recursive-language-model-the-core) below.
 
 Source layout:
 
@@ -274,21 +286,27 @@ ZI_RLM_RLM_REPL_GENERATION_MODEL=local-llama
 
 ## Chat usage
 
-In an OpenWebUI chat with the filter enabled:
+ZI_RLM exposes a spectrum of modes in chat — from the flagship Recursive Language
+Model down to a sub-second lookup. With the filter enabled:
 
-| Trigger | Effect |
-| --- | --- |
-| Plain question | Fast hybrid retrieval, top-K chunks injected into the prompt. |
-| Auto-deep trigger phrases (`сравни`, `найди противоречия`, `все требования`, …) | Multi-pass `/analyze` if `deep_analysis_enabled`. |
-| `/deep <question>` | Force multi-pass for this turn. |
-| Auto recursive-RLM trigger phrases (`исследуй`, `проанализируй`, `рекурсивно`, `сколько раз встречается`, …) | Recursive Language Model (`/rlm/repl`) if `rlm_repl_auto_enabled`. Takes precedence over `/deep`. |
-| `/srlm <question>` | Force the Recursive Language Model for this turn. |
-| `/check <question>` | Run Compliance Check on the current attachments. |
-| `/check index:IB <question>` | Compliance Check using `IB` as the NMD index. |
+| Trigger | Mode | Effect |
+| --- | --- | --- |
+| `/srlm <question>` | **Recursive LM** | Force the RLM: the model writes code in the sandbox and recursively sub-queries itself over the whole corpus. |
+| Auto-RLM phrases (`исследуй`, `проанализируй`, `рекурсивно`, `сколько раз встречается`, …) | **Recursive LM** | Runs the RLM automatically if `rlm_repl_auto_enabled`. Takes precedence over `/deep`. |
+| `/deep <question>` | Deep RAG | Force multi-pass (retrieve → batched facts → synthesis) for this turn. |
+| Auto-deep phrases (`сравни`, `найди противоречия`, `все требования`, …) | Deep RAG | Multi-pass `/analyze` if `deep_analysis_enabled`. |
+| `/check <question>` · `/check index:IB <question>` | Compliance | Document-vs-NMD check on the current attachments (optionally naming the NMD index `IB`). |
+| Plain question | Fast RAG | Hybrid retrieval, top-K chunks injected into the prompt — the sub-second path. |
 
 The recursive RLM streams its reasoning (the main model's code, stdout, and each
 sub-agent's answer) into an OpenWebUI `<think>` block; the final answer is shown outside
 the reasoning. Trigger phrases are configurable in **Настройки**.
+
+> **Heavier is not always better.** The RLM's quality rides on the generation model
+> (it writes and verifies its own code). For simple permission/policy ("можно ли X?")
+> lookups, `/deep` or `/check` are often more reliable than `/srlm` — see
+> [`docs/RAG_vs_RLM.md`](docs/RAG_vs_RLM.md). Pick the lightest mode that answers the
+> question.
 
 ---
 
@@ -347,7 +365,52 @@ curl -s -H "X-API-Key: $ZI_RLM_API_KEY" \
 
 ---
 
-## How retrieval works (short version)
+## Recursive Language Model (the core)
+
+The Recursive LM (Zhang et al., MIT CSAIL, arXiv:2512.24601) is ZI_RLM's headline
+mode and a fundamentally different paradigm from RAG. Instead of pre-selecting a few
+chunks and hoping, it gives the model programmatic control over the whole corpus:
+
+1. **Corpus → variable.** The selected corpus (`source=rag` top-k, `source=document` full
+   text, or `source=index`) is loaded into a `PROMPT` variable inside a sandboxed Python
+   REPL. The root model sees only its length plus a head/tail preview.
+2. **Model writes code.** Each iteration the model emits one ```python``` block that
+   greps/slices/aggregates `PROMPT` and `print()`s intermediate results. Variables persist
+   across iterations; common stdlib modules (`re`, `json`, `collections`, …) are
+   pre-imported.
+3. **Recursive sub-queries.** Code may call `llm_query(text, question)` / `rlm(...)` to ask
+   a fresh sub-model about a slice. The sandbox has no network, so the host fulfils these
+   via a probe→resolve two-pass protocol (depth- and budget-limited).
+4. **Finish.** Setting `FINAL_ANSWER` ends the loop; otherwise the loop runs up to
+   `rlm_repl_max_iterations` then synthesizes from collected state.
+
+The whole run streams into an OpenWebUI `<think>` block (the model's code, stdout, and each
+sub-agent's answer); the final answer is shown outside the reasoning.
+
+**Sandboxing.** Untrusted code runs network-isolated, read-only-root, non-root, with
+CPU/memory/PID limits, in **Docker** (one ephemeral `--network none` container per
+iteration) or rootless **bubblewrap**. In-sandbox imports are restricted to a safe
+standard-library allowlist as a second defense layer. Backend selection:
+`rlm_repl_sandbox_backend = auto | docker | bwrap`. With neither backend available,
+`/rlm/repl` returns `503` and every other mode keeps working.
+
+**When to use it.** Tasks that need completeness or whole-corpus reasoning — counting
+occurrences across a document, exhaustive extraction, cross-references — where top-k RAG
+structurally misses information. For ordinary lookups the lighter modes below are faster
+and cheaper.
+
+> 🧠 **RAG vs RLM, in plain language:** [`docs/RAG_vs_RLM.md`](docs/RAG_vs_RLM.md)
+> explains the difference without jargon and why the RLM depends heavily on the generation
+> model. **Answer correctness is bounded by the chat model**, not by retrieval — for
+> permission/policy ("можно ли X?") questions, `/deep` or `/check` are more reliable than
+> `/srlm`, and a capable instruction-following model matters more than the mode.
+
+---
+
+## Retrieval layer (how RAG works)
+
+The hybrid retrieval layer underpins every mode — it loads the RLM's `PROMPT`
+(`source=rag`), supplies Deep RAG's candidate set, and answers plain questions directly.
 
 1. **Chunking.** Documents are split with structure-aware boundaries (headings, paragraph breaks, numbered clauses) targeting `chunk_size` chars, `chunk_overlap` chars overlap.
 2. **Indexing.** Embeddings are written to FAISS (`Flat` or `HNSW`); the same chunks are mirrored into SQLite FTS5 for BM25.
@@ -368,43 +431,6 @@ For deep mode the same retrieval runs with `deep_top_k`, then chunks are split i
 **Compliance Check** (`/compliance/analyze`, command `/check`): extracts attached files (`.doc .docx .xls .xlsx .pdf .msg` + text-like) into a temp dir, splits into sections (`compliance_section_chars`, capped by `compliance_max_sections`), retrieves NMD requirements per section, asks the model to produce findings, then renders a JSON matrix + per-file report. Temporary checked files are deleted after analysis and **never** added to permanent indexes (unless chat-attachment indexing is on, in which case they're also saved to the per-chat index for follow-ups).
 
 Both modes need a generation model. There is **no production fallback**: pick one in admin UI, pass `generation_model` in the request, or set `ZI_RLM_DEEP_GENERATION_MODEL` / `ZI_RLM_COMPLIANCE_GENERATION_MODEL`. If the model is missing from `/api/tags`, the sidecar returns `409` with the available list (or `502` if `/api/tags` itself is down).
-
----
-
-## Recursive Language Model (`/rlm/repl`)
-
-The recursive RLM (Zhang et al., MIT CSAIL, arXiv:2512.24601) is a different paradigm
-from RAG. Instead of pre-selecting chunks, it gives the model programmatic control over
-the whole corpus:
-
-1. **Corpus → variable.** The selected corpus (`source=rag` top-k, `source=document` full
-   text, or `source=index`) is loaded into a `PROMPT` variable inside a sandboxed Python
-   REPL. The root model sees only its length plus a head/tail preview.
-2. **Model writes code.** Each iteration the model emits one ```python``` block that
-   greps/slices/aggregates `PROMPT` and `print()`s intermediate results. Variables persist
-   across iterations; common stdlib modules (`re`, `json`, `collections`, …) are
-   pre-imported.
-3. **Recursive sub-queries.** Code may call `llm_query(text, question)` / `rlm(...)` to ask
-   a fresh sub-model about a slice. The sandbox has no network, so the host fulfils these
-   via a probe→resolve two-pass protocol (depth- and budget-limited).
-4. **Finish.** Setting `FINAL_ANSWER` ends the loop; otherwise the loop runs up to
-   `rlm_repl_max_iterations` then synthesizes from collected state.
-
-**Sandboxing.** Untrusted code runs network-isolated, read-only-root, non-root, with
-CPU/memory/PID limits, in **Docker** (one ephemeral `--network none` container per
-iteration) or rootless **bubblewrap**. In-sandbox imports are restricted to a safe
-standard-library allowlist as a second defense layer. Backend selection:
-`rlm_repl_sandbox_backend = auto | docker | bwrap`.
-
-**When to use it.** Tasks that require completeness or whole-corpus reasoning — counting
-occurrences across a document, exhaustive extraction, cross-references — where top-k RAG
-structurally misses information. RAG stays faster and cheaper for common lookups.
-
-> 🧠 **RAG vs RLM, in plain language:** [`docs/RAG_vs_RLM.md`](docs/RAG_vs_RLM.md)
-> explains the difference without jargon and why RLM depends heavily on the generation
-> model. **Answer correctness is bounded by the chat model**, not by retrieval — for
-> permission/policy ("можно ли X?") questions, `/deep` or `/check` are more reliable than
-> `/srlm`, and a capable instruction-following model matters more than the mode.
 
 ---
 
@@ -491,7 +517,9 @@ See [`LICENSE`](LICENSE).
 
 ## 🇷🇺 Краткое резюме
 
-ZI_RLM — внешний RLM-сайдкар для OpenWebUI. Не патчит исходники OpenWebUI: всё подключается через одну Function (`openwebui_functions/zi_rlm_filter.py`). Внутри есть гибридный RAG-поиск FAISS+BM25, **настоящий Recursive Language Model** (`/rlm/repl`, команда `/srlm`) — модель пишет код в песочнице и рекурсивно опрашивает себя по корпусу, multi-pass deep-анализ (`/deep`), проверка документов на НМД (`/check`), индексация вложений чата в отдельный per-chat индекс. Код RLM исполняется изолированно в Docker (или rootless bwrap), без сети; рассуждения суб-агентов и основной модели выводятся в блоке `<think>`, итог — отдельно. UI на двух языках, OCR на GPU/CPU, поддержка `.doc/.docx/.xls/.xlsx/.pdf/.msg/.rtf/.odt/.txt/.md` и т.п.
+ZI_RLM — внешний **RLM-сайдкар** для OpenWebUI. Его ядро — настоящий Recursive Language Model (`/rlm/repl`, команда `/srlm`): весь корпус кладётся в переменную `PROMPT` в песочнице с Python, и модель **сама пишет код**, чтобы его исследовать, и **рекурсивно опрашивает себя** по кускам (`llm_query`). Это даёт рассуждение по всему корпусу (подсчёты, сплошная выборка, сверки таблиц), чего top-k RAG не умеет. Вокруг ядра — полноценный слой гибридного поиска FAISS+BM25, который и грузит корпус в RLM, и обслуживает быстрые режимы: multi-pass deep-анализ (`/deep`), проверка документов на НМД (`/check`), индексация вложений чата в отдельный per-chat индекс. Не патчит исходники OpenWebUI: всё подключается через одну Function (`openwebui_functions/zi_rlm_filter.py`). Код RLM исполняется изолированно в Docker (или rootless bwrap), без сети; рассуждения суб-агентов и основной модели — в блоке `<think>`, итог отдельно. UI на двух языках, OCR на GPU/CPU, поддержка `.doc/.docx/.xls/.xlsx/.pdf/.msg/.rtf/.odt/.txt/.md` и т.п.
+
+> Важно: качество ответа упирается в генеративную модель. На слабой модели для вопросов «можно ли X?» надёжнее `/deep`/`/check`, чем `/srlm` — см. [`docs/RAG_vs_RLM.md`](docs/RAG_vs_RLM.md).
 
 Запуск:
 
