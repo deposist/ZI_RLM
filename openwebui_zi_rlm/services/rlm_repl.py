@@ -32,7 +32,7 @@ except Exception:  # pragma: no cover - mirrors route import tolerance
             self.detail = detail
 
 from ..config import SidecarConfig
-from ..indexing.service import RagService, chunk_locator
+from ..indexing.service import RagService, chunk_locator, retrieval_query_variants
 from ..ollama_client import OpenAIChatClient, make_generation_client
 from ..text_utils import compact_dialog_context, trim_text
 from .analysis import progress_event, resolve_generation_model
@@ -70,6 +70,16 @@ ROOT_SYSTEM_PROMPT = (
     "посмотрел реальные фрагменты текста.\n"
     "- Если прямого совпадения нет, расширяй поиск: разбей PROMPT на части и "
     "примени llm_query к подходящим фрагментам.\n"
+    "- Для вопросов о допустимости/запрете («можно ли», «допустимо ли», "
+    "«разрешено ли») ищи не только разрешения, но и ЯВНЫЕ запреты/ограничения "
+    "именно по этому действию (например: «запрещено», «не допускается», "
+    "«запрещается», «нельзя», «ограничено», «только с согласования»). Фрагмент, "
+    "где то же слово/понятие упомянуто в ДРУГОМ действии или контексте, НЕ "
+    "является ответом на вопрос: убедись, что найденный текст относится именно к "
+    "тому действию, о котором спрашивают, а не к похожему. При любом сомнении "
+    "подтверди вывод через llm_query(фрагмент, вопрос) прежде чем писать "
+    "FINAL_ANSWER. Если в тексте есть и разрешение, и запрет — приоритет у более "
+    "конкретного/ограничивающего правила.\n"
     "- Отвечай строго по тексту PROMPT, не выдумывай числа и факты.\n\n"
     "Правила вывода:\n"
     "1. На каждом шаге выводи РОВНО ОДИН блок ```python ... ``` и ничего больше.\n"
@@ -464,14 +474,34 @@ def run_rlm_repl_analysis(
     dialog_context = compact_dialog_context(getattr(payload, "messages", []) or [], max_messages=4)
     preview = prompt_text[:preview_chars]
     tail = prompt_text[-min(len(prompt_text), preview_chars // 2):] if len(prompt_text) > preview_chars else ""
+    # Inject the same domain synonyms/aliases that RAG and Deep use (query_synonyms
+    # + built-in bundles) so the RLM model greps for the right terminology — a
+    # naive keyword grep over the raw question otherwise misses, e.g., the
+    # restriction wording a policy ("можно ли X?") question actually needs.
+    term_hints = [
+        variant
+        for variant in retrieval_query_variants(query, getattr(cfg, "query_synonyms", None))
+        if variant.strip().lower() != query.strip().lower()
+    ]
+    hints_block = ""
+    if term_hints:
+        joined = "\n".join(f"- {hint}" for hint in term_hints[:6])
+        hints_block = (
+            "\nДоменные подсказки по терминам (синонимы и связанные формулировки из "
+            "настроек). Используй их как дополнительные ключевые слова при поиске по "
+            "PROMPT, особенно термины запрета/ограничения:\n"
+            f"{joined}\n"
+        )
     user_intro = (
         f"Вопрос пользователя: {query}\n\n"
         f"{'Контекст диалога: ' + dialog_context + chr(10) + chr(10) if dialog_context else ''}"
         f"PROMPT содержит {len(prompt_text)} символов.\n"
         f"Начало PROMPT:\n\"\"\"\n{preview}\n\"\"\"\n"
         + (f"Конец PROMPT:\n\"\"\"\n{tail}\n\"\"\"\n" if tail else "")
+        + hints_block
         + "\nПервым делом напиши код, который ищет в PROMPT ключевые слова из "
-        "вопроса (regex/поиск подстроки) и печатает найденные фрагменты."
+        "вопроса (и доменных подсказок выше, если они есть) и печатает найденные "
+        "фрагменты."
     )
     messages: list[dict[str, str]] = [
         {"role": "system", "content": ROOT_SYSTEM_PROMPT},

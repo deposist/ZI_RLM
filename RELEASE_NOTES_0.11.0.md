@@ -79,6 +79,15 @@ Backward compatible with 0.10.x indexes and configuration.
 - **Cleaner status codes.** Internal RLM budget exhaustion → 507 (not 409);
   deadline `TimeoutError` → 504; mid-run sandbox loss → 503; the action-loop RLM
   route now re-raises service `HTTPException`s like the REPL route.
+- **Recursive RLM (`/srlm`) answer quality.** The model's context now includes the
+  same domain synonyms/aliases that RAG and Deep use (`query_synonyms` + built-in
+  bundles) as explicit search hints, and the system prompt instructs it to look for
+  prohibitions/restrictions and verify that a matched fragment concerns the same
+  action before answering a permission/policy question. This addresses a class of
+  error where a small model matched a keyword in an unrelated context and answered
+  "yes" to an "is X allowed?" question. (Best results still need a capable
+  `rlm_repl_generation_model`; for simple policy lookups, `/deep` or `/check`
+  remain the synonym-aware, more reliable path.)
 - **Misc:** LLM synonym extraction uses the correct `chat()` signature; per-index
   locks are bounded (weakref) instead of growing unboundedly; `request_cancel_jobs`
   with no selector is a safe no-op; a failed single upload rolls back its stored

@@ -49,6 +49,11 @@ Backward compatible with 0.10.x. Full detail: `RELEASE_NOTES_0.11.0.md`.
 - `tools/build_filter.py` fails loudly on a non-literal valve default and tolerates
   a syntactically broken filter.
 - Web UI health line no longer renders a dangling separator.
+- RLM (`/srlm`) answer quality: the model's context now includes the same domain
+  synonyms RAG/Deep use (`query_synonyms` + built-in bundles) as search hints, and
+  the system prompt instructs it to look for explicit prohibitions and verify
+  topical relevance for permission/policy ("можно ли X?") questions before
+  concluding.
 
 ### Config
 - `ConfigUpdate` now exposes `auto_extract_synonyms*` (were silently undroppable);
