@@ -31,7 +31,7 @@ Native OpenWebUI Knowledge is fine for small, single-collection setups but quick
 - **Compliance Check.** `/compliance/analyze` verifies attached documents against an NMD index with section-level retrieval, JSON matrix, citations and per-file report. Wall-clock-bounded.
 - **Per-chat attachment indexing.** Files attached to an OpenWebUI chat are auto-indexed into a per-chat sidecar index `owui_chat_<chat_id>`. Native OpenWebUI Knowledge can stay disabled for those models to avoid double-RAG.
 - **Locator-aware citations.** Chunks carry source locators (`пункт 3.1`, `абз. 12`, `стр. 4`, `лист`/`строка` for spreadsheets, message body and supported attachments for `.msg`).
-- **Strict static checks.** Codebase passes `ruff`, `mypy` and a 177-case pytest suite (CI-enforced).
+- **Strict static checks.** Codebase passes `ruff` and `mypy` (CI-enforced) and is covered by a 177-case pytest suite in development.
 - **Russian/English admin UI** with persisted locale, OpenAPI tags/summaries on every endpoint, and a single-file Function filter (`zi_rlm_filter.py`) that's also exported as `zi_rlm_filter.openwebui.json` for direct import.
 
 ---
@@ -76,7 +76,6 @@ openwebui_functions/
 tools/
   build_bundle.py         release bundler (allowlist-based)
   build_filter.py         JSON export regenerator
-tests/test_openwebui_zi_rlm.py  pytest suite (177 cases)
 ```
 
 ---
@@ -441,20 +440,19 @@ In-process FAISS cache: LRU of size 32. Indexes are evicted when deleted, replac
 
 ---
 
-## Build, test, release
+## Build and release
 
 ```bash
-ruff check .
+ruff check openwebui_zi_rlm/ openwebui_functions/ tools/
 mypy openwebui_zi_rlm openwebui_functions
-pytest -q
 
 python3 tools/build_bundle.py --output dist/openwebui_zi_rlm_bundle.zip
 ```
 
-CI runs the same lint/type/test/build gates. Releases are cut by pushing a tag:
+CI runs the same lint/type/build gates. Releases are cut by pushing a tag:
 
 ```bash
-git tag v0.9.0
+git tag v1.0.0
 git push --tags
 ```
 

@@ -33,3 +33,10 @@ CODE_AUDIT_*.md
 
 # Keep future draft notes local until that version is actually released
 RELEASE_NOTES_0.9.1.md
+
+# Kept local only — not for the public repo (ordinary users don't need these)
+CLAUDE.md
+tests/
+RELEASE_NOTES_0.9.0.md
+RELEASE_NOTES_0.10.0.md
+RELEASE_NOTES_0.11.0.md

@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: lint + type-check + tests
+    name: lint + type-check + build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,13 +38,10 @@ jobs:
           pip install ruff mypy httpx
 
       - name: Ruff
-        run: ruff check openwebui_zi_rlm/ openwebui_functions/ tools/ tests/
+        run: ruff check openwebui_zi_rlm/ openwebui_functions/ tools/
 
       - name: Mypy
         run: mypy openwebui_zi_rlm openwebui_functions
-
-      - name: Pytest
-        run: pytest tests/test_openwebui_zi_rlm.py --no-header -x
 
       - name: Build bundle (sanity)
         run: |
