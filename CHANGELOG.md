@@ -4,6 +4,28 @@ All notable changes to ZI_RLM are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) (`0.x` tags are prereleases).
 Per-release detail lives in `RELEASE_NOTES_<version>.md`.
 
+## [1.0.0] — 2026-06-16
+
+First **stable** release. Consolidates the `0.9.x`–`0.11.x` prereleases into a
+production-ready version with a stable HTTP contract, configuration surface, and
+OpenWebUI filter↔sidecar protocol. Backward compatible with `0.10.x`/`0.11.x`
+indexes and configuration; no migration required. Full detail:
+`RELEASE_NOTES_1.0.0.md`.
+
+### Changed
+- Recursive RLM (`/srlm`) answer quality: the model's context now includes the same
+  domain synonyms RAG/Deep use (`query_synonyms` + built-in bundles) as search hints,
+  and the system prompt instructs it to look for explicit prohibitions and verify
+  topical relevance for permission/policy ("можно ли X?") questions before concluding.
+
+### Docs
+- Added `docs/RAG_vs_RLM.md` — plain-language RAG vs RLM explainer (linked from README).
+- Added `docs/RUNNING.md` — complete step-by-step launch guide.
+- Long-form guides reorganized under `docs/`.
+
+### Tooling
+- `tools/build_bundle.py` now also ships `docs/RAG_vs_RLM.md` and `docs/RUNNING.md`.
+
 ## [0.11.0] — 2026-06-16
 
 Hardening and reliability release: a full code audit surfaced 57 confirmed

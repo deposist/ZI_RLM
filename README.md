@@ -11,7 +11,13 @@ and OCR **without patching OpenWebUI sources**. Integration happens through one
 OpenWebUI Function filter, so OpenWebUI and the sidecar can be upgraded
 independently.
 
-> 🇷🇺 Краткое русское резюме — внизу страницы. Полная операционная документация: [`OPENWEBUI_ZI_RLM.md`](OPENWEBUI_ZI_RLM.md).
+> 🇷🇺 Краткое русское резюме — внизу страницы.
+
+**Documentation**
+
+- 🚀 [`docs/RUNNING.md`](docs/RUNNING.md) — complete step-by-step launch guide (zero → running, in Russian).
+- 🧠 [`docs/RAG_vs_RLM.md`](docs/RAG_vs_RLM.md) — plain-language explainer: how RAG and RLM differ and when to use each.
+- 📘 [`OPENWEBUI_ZI_RLM.md`](OPENWEBUI_ZI_RLM.md) — full operational documentation.
 
 ---
 
@@ -25,7 +31,7 @@ Native OpenWebUI Knowledge is fine for small, single-collection setups but quick
 - **Compliance Check.** `/compliance/analyze` verifies attached documents against an NMD index with section-level retrieval, JSON matrix, citations and per-file report. Wall-clock-bounded.
 - **Per-chat attachment indexing.** Files attached to an OpenWebUI chat are auto-indexed into a per-chat sidecar index `owui_chat_<chat_id>`. Native OpenWebUI Knowledge can stay disabled for those models to avoid double-RAG.
 - **Locator-aware citations.** Chunks carry source locators (`пункт 3.1`, `абз. 12`, `стр. 4`, `лист`/`строка` for spreadsheets, message body and supported attachments for `.msg`).
-- **Strict static checks.** Codebase passes `ruff`, `mypy` and a 176-case pytest suite (CI-enforced).
+- **Strict static checks.** Codebase passes `ruff`, `mypy` and a 177-case pytest suite (CI-enforced).
 - **Russian/English admin UI** with persisted locale, OpenAPI tags/summaries on every endpoint, and a single-file Function filter (`zi_rlm_filter.py`) that's also exported as `zi_rlm_filter.openwebui.json` for direct import.
 
 ---
@@ -70,12 +76,31 @@ openwebui_functions/
 tools/
   build_bundle.py         release bundler (allowlist-based)
   build_filter.py         JSON export regenerator
-tests/test_openwebui_zi_rlm.py  pytest suite (166 cases)
+tests/test_openwebui_zi_rlm.py  pytest suite (177 cases)
 ```
 
 ---
 
 ## Install
+
+> For a full, guided first run (models → sidecar → OpenWebUI filter → indexing →
+> smoke test), follow [`docs/RUNNING.md`](docs/RUNNING.md). The summary below is the
+> minimal path.
+
+### Guided launcher (recommended)
+
+`run_zi_rlm.sh` is an idempotent bootstrap: it creates `.venv`, installs
+dependencies, checks the environment (Docker/bwrap/Tesseract/LibreOffice), asks for
+host/port, API key, storage dir and LLM endpoints (everything except the path is
+optional — Enter keeps the default), then starts the sidecar. Re-running is safe;
+answers are remembered.
+
+```bash
+cd ZI_RLM
+./run_zi_rlm.sh            # first run: prompts, then starts the server
+./run_zi_rlm.sh --check    # only verify the environment, do not start
+./run_zi_rlm.sh --help     # all flags (--reconfigure / --reinstall / --yes)
+```
 
 ### From source (development)
 
@@ -87,7 +112,7 @@ pip install -r openwebui_zi_rlm_requirements.txt
 python3 -m openwebui_zi_rlm
 ```
 
-The sidecar binds to `127.0.0.1:8766` by default. Open `http://127.0.0.1:8766/ui` for the admin panel.
+The sidecar binds to `127.0.0.1:8766` by default. Open `http://127.0.0.1:8766/ui` for the admin panel. To bind a different host/port (e.g. reachable from a Dockerized OpenWebUI), run uvicorn directly: `python3 -m uvicorn openwebui_zi_rlm.server:app --host 0.0.0.0 --port 8766`.
 
 ### From a release bundle
 
@@ -376,6 +401,12 @@ standard-library allowlist as a second defense layer. Backend selection:
 occurrences across a document, exhaustive extraction, cross-references — where top-k RAG
 structurally misses information. RAG stays faster and cheaper for common lookups.
 
+> 🧠 **RAG vs RLM, in plain language:** [`docs/RAG_vs_RLM.md`](docs/RAG_vs_RLM.md)
+> explains the difference without jargon and why RLM depends heavily on the generation
+> model. **Answer correctness is bounded by the chat model**, not by retrieval — for
+> permission/policy ("можно ли X?") questions, `/deep` or `/check` are more reliable than
+> `/srlm`, and a capable instruction-following model matters more than the mode.
+
 ---
 
 ## OCR
@@ -473,4 +504,4 @@ python3 -m openwebui_zi_rlm
 
 Админка: http://127.0.0.1:8766/ui · Health: http://127.0.0.1:8766/health · OpenAPI: http://127.0.0.1:8766/docs
 
-Полная инструкция: [`OPENWEBUI_ZI_RLM.md`](OPENWEBUI_ZI_RLM.md).
+Пошаговый запуск: [`docs/RUNNING.md`](docs/RUNNING.md) · Чем RAG отличается от RLM: [`docs/RAG_vs_RLM.md`](docs/RAG_vs_RLM.md) · Полная операционная документация: [`OPENWEBUI_ZI_RLM.md`](OPENWEBUI_ZI_RLM.md).

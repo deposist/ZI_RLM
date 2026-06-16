@@ -13,6 +13,8 @@ DEFAULT_OUTPUT = ROOT / "openwebui_zi_rlm_bundle.zip"
 EXPLICIT_FILES = [
     "README.md",
     "OPENWEBUI_ZI_RLM.md",
+    "docs/RUNNING.md",
+    "docs/RAG_vs_RLM.md",
     "openwebui_zi_rlm_requirements.txt",
     "openwebui_functions/zi_rlm_filter.py",
     "openwebui_functions/zi_rlm_filter.openwebui.json",
