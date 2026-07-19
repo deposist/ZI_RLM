@@ -1,6 +1,8 @@
 {
   "actions.add": "Add",
   "actions.addPath": "Add path",
+  "actions.close": "Close",
+  "actions.createIndex": "Create index",
   "actions.cancel": "Cancel",
   "actions.create": "Create",
   "actions.delete": "Delete",
@@ -23,6 +25,7 @@
   "details.error": "Error",
   "details.source": "Source",
   "details.status": "Status",
+  "errors.requestInProgress": "Request already in progress",
   "documents.allStatuses": "All statuses",
   "documents.chooseIndex": "Select an index",
   "documents.empty": "No documents yet.",

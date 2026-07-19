@@ -23,7 +23,12 @@ from ..runtime import (
     require_api_key,
 )
 from ..schemas import ConfigUpdate
-from ..services.health import build_full_health_payload, build_public_health_payload
+from ..services.health import (
+    build_full_health_payload,
+    build_liveness_payload,
+    build_public_health_payload,
+    build_readiness_payload,
+)
 
 
 router = APIRouter()
@@ -96,6 +101,21 @@ def _config_with_updates(cfg: SidecarConfig, payload: ConfigUpdate) -> SidecarCo
         if value is not None and key in data:
             data[key] = value
     return SidecarConfig(**data)
+
+
+@router.get("/health/live", response_model=None)
+def health_live() -> Any:
+    status_code, payload = build_liveness_payload()
+    return payload if status_code < 400 else JSONResponse(status_code=status_code, content=payload)
+
+
+@router.get("/health/ready", response_model=None)
+def health_ready(
+    cfg: SidecarConfig = Depends(get_config),
+    service: RagService = Depends(get_service),
+) -> Any:
+    status_code, payload = build_readiness_payload(cfg, service)
+    return payload if status_code < 400 else JSONResponse(status_code=status_code, content=payload)
 
 
 @router.get("/health", response_model=None)

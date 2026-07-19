@@ -16,6 +16,12 @@ EXPLICIT_FILES = [
     "docs/RUNNING.md",
     "docs/RAG_vs_RLM.md",
     "openwebui_zi_rlm_requirements.txt",
+    "requirements-core.txt",
+    "requirements-pdf.txt",
+    "requirements-office.txt",
+    "requirements-ocr-cpu.txt",
+    "requirements-ocr-gpu.txt",
+    "requirements-dev.txt",
     "openwebui_functions/zi_rlm_filter.py",
     "openwebui_functions/zi_rlm_filter.openwebui.json",
 ]

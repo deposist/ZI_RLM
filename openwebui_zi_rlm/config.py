@@ -7,6 +7,7 @@ import shutil
 from copy import deepcopy
 from contextvars import ContextVar
 from datetime import datetime
+import tempfile
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -230,6 +231,10 @@ class SidecarConfig(BaseSettings):
     embedding_batch_size: int = Field(default=16, ge=1)
     embedding_cache_dtype: str = "fp32"
     rebuild_debounce_sec: float = Field(default=2.0, ge=0)
+    indexing_max_workers: int = Field(default=2, ge=1)
+    indexing_max_queue_size: int = Field(default=32, ge=0)
+    ocr_max_workers: int = Field(default=1, ge=1)
+    analysis_max_workers: int = Field(default=2, ge=1)
     top_k: int = Field(default=8, ge=1)
     score_threshold: float = Field(default=0.50, ge=0.0, le=1.0)
     rag_enabled: bool = Field(default=True, validation_alias=AliasChoices("ZI_RLM_ENABLED", "ZI_RLM_RAG_ENABLED"))
@@ -485,11 +490,18 @@ def default_config_data() -> dict[str, Any]:
 
 def _write_config_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    with tmp_path.open("w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-    os.replace(tmp_path, path)
+    fd, raw_tmp_path = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp_path = Path(raw_tmp_path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def ensure_default_config_file(path: str | Path | None = None) -> None:
@@ -568,11 +580,7 @@ def validate_config(config: SidecarConfig) -> None:
 
 def save_config(config: SidecarConfig, path: str | Path | None = None) -> None:
     config_path = Path(path).expanduser().resolve() if path else default_config_path()
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = config_path.with_suffix(config_path.suffix + ".tmp")
-    with tmp_path.open("w", encoding="utf-8") as handle:
-        json.dump(config.model_dump(), handle, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, config_path)
+    _write_config_json(config_path, config.model_dump())
 
 
 def backup_config(path: str | Path | None = None) -> Path | None:

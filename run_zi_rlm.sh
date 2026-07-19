@@ -135,7 +135,7 @@ REQ_MARKER="$VENV_DIR/.zi_rlm_requirements.sha256"
 need_install=1
 if [[ -f "$REQ_MARKER" && "$(cat "$REQ_MARKER" 2>/dev/null)" == "$REQ_HASH" ]]; then need_install=0; fi
 if [[ "$need_install" == "1" ]]; then
-  warn "Установка зависимостей (включает torch/easyocr/faiss — это надолго и тяжело)."
+  warn "Установка полного набора зависимостей. Для лёгкого сервера используйте requirements-core.txt."
   if confirm "Продолжить установку зависимостей?"; then
     "$VENV_PY" -m pip install --upgrade pip >/dev/null 2>&1 || warn "pip upgrade не удался — продолжаю."
     "$VENV_PY" -m pip install -r "$REQ_FILE" || die "pip install завершился ошибкой."

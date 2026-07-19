@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from ..config import SidecarConfig
 from ..indexing.service import RagService
@@ -60,7 +60,6 @@ def list_documents(
 @router.post("/indexes/{index_id}/documents/upload")
 async def upload_document(
     index_id: str,
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
@@ -75,7 +74,7 @@ async def upload_document(
     document = service.save_upload(index_id, file.filename or "upload", content, file.content_type or "")
     try:
         job = service.registry.create_job("index_document", index_id=index_id, document_id=document["id"])
-        background_tasks.add_task(service.run_job, job["id"], service.index_document_now, document["id"])
+        service.submit_job(job["id"], service.index_document_now, document["id"])
     except Exception:
         # Roll back the just-saved upload + document row if scheduling fails, so a
         # failed single upload does not leak a stored file and a dangling document
@@ -88,7 +87,6 @@ async def upload_document(
 @router.post("/indexes/{index_id}/documents/upload-batch")
 async def upload_documents_batch(
     index_id: str,
-    background_tasks: BackgroundTasks,
     files: list[UploadFile] = File(...),
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
@@ -120,7 +118,7 @@ async def upload_documents_batch(
     document_ids = [document["id"] for document in documents]
     if len(document_ids) == 1:
         job = service.registry.create_job("index_document", index_id=index_id, document_id=document_ids[0])
-        background_tasks.add_task(service.run_job, job["id"], service.index_document_now, document_ids[0])
+        service.submit_job(job["id"], service.index_document_now, document_ids[0])
     else:
         job = service.registry.create_job(
             "index_documents",
@@ -130,9 +128,7 @@ async def upload_documents_batch(
                 ensure_ascii=False,
             ),
         )
-        background_tasks.add_task(
-            service.run_job, job["id"], service.index_documents_now, index_id, document_ids
-        )
+        service.submit_job(job["id"], service.index_documents_now, index_id, document_ids)
     return {"documents": documents, "jobs": [job]}
 
 
@@ -140,7 +136,6 @@ async def upload_documents_batch(
 def add_path(
     index_id: str,
     payload: AddPathRequest,
-    background_tasks: BackgroundTasks,
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
 ) -> dict[str, Any]:
@@ -167,7 +162,7 @@ def add_path(
             job = service.registry.create_job(
                 "index_document", index_id=index_id, document_id=document["id"]
             )
-            background_tasks.add_task(service.run_job, job["id"], service.index_document_now, document["id"])
+            service.submit_job(job["id"], service.index_document_now, document["id"])
             jobs.append(job)
         elif document_ids:
             job = service.registry.create_job(
@@ -178,9 +173,7 @@ def add_path(
                     ensure_ascii=False,
                 ),
             )
-            background_tasks.add_task(
-                service.run_job, job["id"], service.index_documents_now, index_id, document_ids
-            )
+            service.submit_job(job["id"], service.index_documents_now, index_id, document_ids)
             jobs.append(job)
     return {"documents": documents, "jobs": jobs}
 
@@ -260,7 +253,6 @@ def delete_documents(
 def reindex_document(
     index_id: str,
     document_id: str,
-    background_tasks: BackgroundTasks,
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
 ) -> dict[str, Any]:
@@ -268,7 +260,7 @@ def reindex_document(
     if not document or document["index_id"] != index_id:
         raise HTTPException(status_code=404, detail="Document not found")
     job = service.registry.create_job("reindex_document", index_id=index_id, document_id=document_id)
-    background_tasks.add_task(service.run_job, job["id"], service.index_document_now, document_id)
+    service.submit_job(job["id"], service.index_document_now, document_id)
     return {"job": job}
 
 
@@ -276,7 +268,6 @@ def reindex_document(
 def reindex_documents(
     index_id: str,
     payload: ReindexDocumentsRequest,
-    background_tasks: BackgroundTasks,
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
 ) -> dict[str, Any]:
@@ -344,7 +335,7 @@ def reindex_documents(
         document_id = selected_document_ids[0]
         kind = "force_reindex_document" if payload.force else "reindex_document"
         job = service.registry.create_job(kind, index_id=index_id, document_id=document_id)
-        background_tasks.add_task(service.run_job, job["id"], service.index_document_now, document_id)
+        service.submit_job(job["id"], service.index_document_now, document_id)
         jobs.append(job)
     elif selected_document_ids:
         kind = "force_reindex_documents" if payload.force else "reindex_documents"
@@ -360,13 +351,10 @@ def reindex_documents(
                 ensure_ascii=False,
             ),
         )
-        background_tasks.add_task(
-            service.run_job,
-            job["id"],
-            service.index_documents_now,
-            index_id,
-            selected_document_ids,
-        )
+        service.submit_job(job["id"],
+        service.index_documents_now,
+        index_id,
+        selected_document_ids,)
         jobs.append(job)
 
     return {

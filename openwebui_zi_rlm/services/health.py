@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import Any
 
 from ..config import SidecarConfig
@@ -10,6 +12,26 @@ from ..indexing.service import RagService
 from ..runtime import make_ollama_client
 
 from .. import __version__ as ZI_RLM_VERSION
+_PROBE_TTL_SEC = 15.0
+_PROBE_CACHE: dict[tuple[str, ...], tuple[float, dict[str, Any]]] = {}
+_PROBE_CACHE_LOCK = threading.Lock()
+
+
+def clear_health_cache() -> None:
+    with _PROBE_CACHE_LOCK:
+        _PROBE_CACHE.clear()
+
+
+def _cached_probe(key: tuple[str, ...], loader: Any) -> dict[str, Any]:
+    now = time.monotonic()
+    with _PROBE_CACHE_LOCK:
+        cached = _PROBE_CACHE.get(key)
+        if cached and now - cached[0] < _PROBE_TTL_SEC:
+            return cached[1]
+    result = loader()
+    with _PROBE_CACHE_LOCK:
+        _PROBE_CACHE[key] = (time.monotonic(), result)
+    return result
 
 
 def _health_error(exc: Exception) -> dict[str, Any]:
@@ -143,6 +165,20 @@ def _public_check(name: str, result: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+def build_liveness_payload() -> tuple[int, dict[str, Any]]:
+    return 200, {"status": "ok", "version": ZI_RLM_VERSION}
+
+
+def build_readiness_payload(cfg: SidecarConfig, service: RagService) -> tuple[int, dict[str, Any]]:
+    sqlite = _sqlite_health(service)
+    unhealthy = sqlite.get("status") == "error"
+    return (503 if unhealthy else 200), {
+        "status": "error" if unhealthy else "ok",
+        "version": ZI_RLM_VERSION,
+        "checks": {"runtime": {"status": "ok"}, "config": {"status": "ok"}, "sqlite": _public_check("sqlite", sqlite)},
+    }
+
+
 def build_public_health_payload(cfg: SidecarConfig, service: RagService) -> tuple[int, dict[str, Any]]:
     checks = _health_checks(cfg, service)
     status_code, unhealthy = _status_code_for_checks(checks)
@@ -155,7 +191,17 @@ def build_public_health_payload(cfg: SidecarConfig, service: RagService) -> tupl
 
 
 def build_full_health_payload(cfg: SidecarConfig, service: RagService) -> tuple[int, dict[str, Any]]:
-    checks = _health_checks(cfg, service)
+    checks = {
+        "sqlite": _sqlite_health(service),
+        "ollama": _cached_probe(
+            ("ollama", cfg.ollama_base_url, str(cfg.request_timeout_sec)),
+            lambda: _ollama_health(cfg),
+        ),
+        "faiss": _cached_probe(
+            ("faiss", str(cfg.indexes_path), cfg.embedding_provider, cfg.embedding_base_url, cfg.embedding_model),
+            lambda: _faiss_health(cfg, service),
+        ),
+    }
     status_code, unhealthy = _status_code_for_checks(checks)
     payload: dict[str, Any] = {
         "status": "error" if unhealthy else "ok",
@@ -171,4 +217,10 @@ def build_full_health_payload(cfg: SidecarConfig, service: RagService) -> tuple[
     return status_code, payload
 
 
-__all__ = ["build_full_health_payload", "build_public_health_payload"]
+__all__ = [
+    "build_full_health_payload",
+    "build_liveness_payload",
+    "build_public_health_payload",
+    "build_readiness_payload",
+    "clear_health_cache",
+]

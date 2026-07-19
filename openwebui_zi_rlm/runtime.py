@@ -28,6 +28,7 @@ from .ollama_client import OllamaClient, make_generation_client
 _FALLBACK_STATE = SimpleNamespace()
 _APP_REF: list[Any] = []
 _GET_CONFIG_OVERRIDE: list[Callable[[], SidecarConfig]] = []
+_RUNTIME_STATE_LOCK = threading.RLock()
 
 
 def set_get_config_provider(provider: Callable[[], SidecarConfig] | None) -> None:
@@ -84,8 +85,11 @@ def _install_runtime_state(
 
 def _runtime_state() -> Any:
     container = _state_container()
-    if not getattr(container, "zi_rlm_initialized", False):
-        _install_runtime_state(container)
+    if getattr(container, "zi_rlm_initialized", False):
+        return container
+    with _RUNTIME_STATE_LOCK:
+        if not getattr(container, "zi_rlm_initialized", False):
+            _install_runtime_state(container)
     return container
 
 
@@ -98,7 +102,8 @@ def configure_runtime_state(
 
     Used by tests to inject a fresh ``RagService`` without restarting the app.
     """
-    _install_runtime_state(_state_container(), config=config, service=service)
+    with _RUNTIME_STATE_LOCK:
+        _install_runtime_state(_state_container(), config=config, service=service)
 
 
 def model_cache() -> dict[str, tuple[float, dict[str, Any]]]:
@@ -138,17 +143,21 @@ def get_service() -> RagService:
 
 
 def refresh_service(new_config: SidecarConfig) -> None:
-    state = _runtime_state()
-    old_service = getattr(state, "zi_rlm_service", None)
-    if old_service is not None:
-        try:
-            old_service.registry.close()
-        except Exception:
-            pass
-    state.zi_rlm_config = new_config
-    state.zi_rlm_service = RagService(new_config)
-    state.zi_rlm_model_cache.clear()
-    clear_index_cache()
+    with _RUNTIME_STATE_LOCK:
+        state = _runtime_state()
+        old_service = getattr(state, "zi_rlm_service", None)
+        if old_service is not None:
+            try:
+                old_service.close()
+            except Exception:
+                pass
+        state.zi_rlm_config = new_config
+        state.zi_rlm_service = RagService(new_config)
+        state.zi_rlm_model_cache.clear()
+        clear_index_cache()
+        from .services.health import clear_health_cache
+
+        clear_health_cache()
 
 
 def make_ollama_client(

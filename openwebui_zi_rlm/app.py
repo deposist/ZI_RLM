@@ -6,6 +6,7 @@ attribute by calling :func:`create_app` once on import.
 """
 
 from __future__ import annotations
+from contextlib import asynccontextmanager
 
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,10 @@ from typing import Any
 try:  # pragma: no cover - optional dependency in bare envs
     from fastapi import FastAPI
     from fastapi.staticfiles import StaticFiles
+    from fastapi.responses import JSONResponse
 except Exception:  # pragma: no cover
     FastAPI = None  # type: ignore[assignment, misc]
+    JSONResponse = None  # type: ignore[assignment, misc]
     StaticFiles = None  # type: ignore[assignment, misc]
 
 from .config import SidecarConfig
@@ -37,13 +40,28 @@ def create_app(
     if FastAPI is None:  # pragma: no cover
         return None
 
-    app = FastAPI(title="OpenWebUI RLM Sidecar", version=ZI_RLM_VERSION)
-    register_app(app)
 
+    @asynccontextmanager
+    async def lifespan(_: Any) -> Any:
+        from .runtime import get_service
+
+        active_service = get_service()
+        try:
+            yield
+        finally:
+            active_service.close()
+
+    app = FastAPI(title="OpenWebUI RLM Sidecar", version=ZI_RLM_VERSION, lifespan=lifespan)
+    register_app(app)
     if config is not None or service is not None:
         from .runtime import configure_runtime_state
 
         configure_runtime_state(config=config, service=service)
+    from .indexing.service import JobQueueFull
+
+    @app.exception_handler(JobQueueFull)
+    async def queue_full_handler(_: Any, exc: JobQueueFull) -> Any:
+        return JSONResponse(status_code=429, content={"detail": str(exc)})
 
     if StaticFiles is not None and _WEB_DIR.exists():
         app.mount("/ui/assets", StaticFiles(directory=str(_WEB_DIR)), name="ui-assets")

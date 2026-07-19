@@ -1,0 +1,4 @@
+-r requirements-core.txt
+pdfplumber>=0.10.3
+pypdfium2>=4.30.0
+Pillow>=10.0.0

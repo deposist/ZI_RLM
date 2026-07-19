@@ -7,6 +7,8 @@ from typing import Any
 
 OPENAPI_ROUTE_METADATA: dict[tuple[str, str], dict[str, Any]] = {
     ("GET", "/health"): {"tags": ["Health"], "summary": "Проверить состояние sidecar"},
+    ("GET", "/health/live"): {"tags": ["Health"], "summary": "Проверить состояние процесса"},
+    ("GET", "/health/ready"): {"tags": ["Health"], "summary": "Проверить готовность runtime и SQLite"},
     ("GET", "/health/full"): {"tags": ["Health"], "summary": "Проверить полное состояние sidecar"},
     ("GET", "/metrics"): {"tags": ["Health"], "summary": "Получить runtime metrics"},
     ("POST", "/ocr/cache/clear"): {"tags": ["OCR"], "summary": "Очистить OCR GPU cache"},

@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: lint + type-check + build
+    name: lint + type-check + test + build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -23,22 +23,18 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-          cache-dependency-path: openwebui_zi_rlm_requirements.txt
-
-      - name: Install system OCR deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            tesseract-ocr tesseract-ocr-rus libreoffice
+          cache-dependency-path: requirements-dev.txt
 
       - name: Install Python deps
         run: |
           python -m pip install --upgrade pip
-          pip install -r openwebui_zi_rlm_requirements.txt
-          pip install ruff mypy httpx
+          pip install -r requirements-dev.txt
+
+      - name: Pytest
+        run: python -m pytest -q
 
       - name: Ruff
-        run: ruff check openwebui_zi_rlm/ openwebui_functions/ tools/
+        run: ruff check openwebui_zi_rlm/ openwebui_functions/ tools/ tests/
 
       - name: Mypy
         run: mypy openwebui_zi_rlm openwebui_functions

@@ -1,0 +1,5 @@
+-r requirements-core.txt
+pytest>=9.0.0
+httpx2>=2.7.0
+ruff>=0.15.0
+mypy>=1.19.0

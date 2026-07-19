@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import sqlite3
 import json
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from ..config import save_config
 from ..indexing.service import RagService
@@ -36,7 +37,10 @@ def create_index(
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
 ) -> dict[str, Any]:
-    return service.create_index(model_to_dict(payload))
+    try:
+        return service.create_index(model_to_dict(payload))
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="Index already exists") from exc
 
 
 @router.delete("/indexes/{index_id}")
@@ -50,9 +54,21 @@ def delete_index(
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     cfg = get_config()
-    if index_id in cfg.default_index_ids:
-        cfg.default_index_ids = [item for item in cfg.default_index_ids if item != index_id]
-        save_config(cfg)
+    changed = False
+    for field in ("default_index_ids", "compliance_index_ids"):
+        current = getattr(cfg, field)
+        filtered = [item for item in current if item != index_id]
+        if filtered != current:
+            setattr(cfg, field, filtered)
+            changed = True
+    if changed:
+        try:
+            save_config(cfg)
+        except Exception:
+            # The index is already deleted; keep the in-memory config consistent
+            # and report the persistence failure instead of recreating stale data.
+            refresh_service(cfg)
+            raise
         refresh_service(cfg)
     return {"deleted": deleted}
 
@@ -61,7 +77,6 @@ def delete_index(
 def rebuild_index(
     index_id: str,
     payload: RebuildIndexRequest,
-    background_tasks: BackgroundTasks,
     _: None = Depends(require_api_key),
     service: RagService = Depends(get_service),
 ) -> dict[str, Any]:
@@ -77,13 +92,10 @@ def rebuild_index(
             ensure_ascii=False,
         ),
     )
-    background_tasks.add_task(
-        service.run_job,
-        job["id"],
-        service.rebuild_index_documents_now,
-        index_id,
-        document_ids or None,
-    )
+    service.submit_job(job["id"],
+    service.rebuild_index_documents_now,
+    index_id,
+    document_ids or None,)
     return {"job": job, "document_count": len(document_ids)}
 
 

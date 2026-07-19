@@ -15,9 +15,11 @@ const state = {
   embeddingModels: [],
   generationModels: [],
   wizardStatus: {config_exists: false, config_file: ""},
-  apiKey: window.localStorage.getItem("ziRagApiKey") || "",
+  apiKey: window.sessionStorage.getItem("ziRagApiKey") || "",
   locale: window.localStorage.getItem("ziRagLocale") || "",
   messages: {},
+  rememberApiKey: window.localStorage.getItem("ziRagRememberApiKey") === "true",
+  pendingMutations: new Set(),
 };
 
 const MODEL_LOAD_DEBOUNCE_MS = 450;
@@ -134,6 +136,9 @@ function applyI18n() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
     node.setAttribute("placeholder", t(node.dataset.i18nPlaceholder, {}, node.getAttribute("placeholder") || ""));
   });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((node) => {
+    node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel, {}, node.getAttribute("aria-label") || ""));
+  });
 }
 
 function showToast(message) {
@@ -166,53 +171,69 @@ function likelyGenerationModel(item) {
   if (name.includes("bge") || name.includes("embedding")) return false;
   return true;
 }
-
 function renderModelSelect(select, models, selected, placeholder) {
-  if (!select) return;
-  const current = String(selected || "").trim();
+  const current = String(selected || "");
   const names = uniqueModelNames(models);
-  const hasCurrent = current && names.includes(current);
-  const options = [`<option value="">${escapeHtml(placeholder)}</option>`];
-  if (current && !hasCurrent) {
-    options.push(
-      `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)} · ${escapeHtml(t("models.current", {}, "текущее"))}</option>`
-    );
+  const options = [optionElement("", placeholder)];
+  if (current && !names.includes(current)) {
+    options.push(optionElement(current, `${current} · ${t("models.current", {}, "текущее")}`));
   }
-  options.push(...names.map((name) => {
-    const selectedAttr = name === current ? " selected" : "";
-    return `<option value="${escapeHtml(name)}"${selectedAttr}>${escapeHtml(name)}</option>`;
-  }));
-  select.innerHTML = options.join("");
+  options.push(...names.map((name) => optionElement(name, name)));
+  replaceChildren(select, options);
   select.value = current;
 }
 
-async function api(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      ...(options.body instanceof FormData ? {} : {"Content-Type": "application/json"}),
-      ...(state.apiKey ? {"X-API-Key": state.apiKey} : {}),
-      ...(options.headers || {}),
-    },
-  });
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
-  if (!response.ok) {
-    if (response.status === 401) {
-      const key = window.prompt(t("api.keyPrompt", {}, "Введите API key для RLM sidecar"), state.apiKey);
-      if (key !== null) {
-        state.apiKey = key.trim();
-        window.localStorage.setItem("ziRagApiKey", state.apiKey);
-        return api(path, options);
-      }
-    }
-    throw new Error(data.detail || data.error || response.statusText);
+function replaceChildren(element, children) {
+  element.replaceChildren(...children);
+}
+
+
+function optionElement(value, label) {
+  const option = document.createElement("option");
+  option.value = String(value || "");
+  option.textContent = String(label || "");
+  return option;
+}
+
+
+async function api(path, options = {}, retry401 = true) {
+  const method = String(options.method || "GET").toUpperCase();
+  const mutationKey = method === "GET" ? "" : `${method}:${path}`;
+  if (mutationKey && state.pendingMutations.has(mutationKey)) {
+    throw new Error(t("errors.requestInProgress", {}, "Запрос уже выполняется"));
   }
-  return data;
+  if (mutationKey) state.pendingMutations.add(mutationKey);
+  const headers = new Headers(options.headers || {});
+  if (state.apiKey) headers.set("X-API-Key", state.apiKey);
+  try {
+    const response = await fetch(path, {...options, headers});
+    const contentType = response.headers.get("content-type") || "";
+    const data = contentType.includes("application/json") ? await response.json() : await response.text();
+    if (!response.ok) {
+      if (response.status === 401 && retry401) {
+        const key = window.prompt(t("api.keyPrompt", {}, "Введите API key для RLM sidecar"), state.apiKey);
+        if (key !== null) {
+          state.apiKey = key.trim();
+          window.sessionStorage.setItem("ziRagApiKey", state.apiKey);
+          if (mutationKey) state.pendingMutations.delete(mutationKey);
+          return api(path, options, false);
+        }
+      }
+      throw new Error(data.detail || data.error || response.statusText);
+    }
+    return data;
+  } finally {
+    if (mutationKey) state.pendingMutations.delete(mutationKey);
+  }
 }
 
 function statusPill(status) {
-  return `<span class="status ${String(status || "").toLowerCase()}">${status || "unknown"}</span>`;
+  const value = String(status || "unknown");
+  const allowed = new Set(["pending", "extracting", "vectorizing", "indexed", "failed", "canceled", "queued", "running", "cancel_requested", "completed"]);
+  const pill = document.createElement("span");
+  pill.className = `status ${allowed.has(value.toLowerCase()) ? value.toLowerCase() : "unknown"}`;
+  pill.textContent = value;
+  return pill;
 }
 
 function filteredDocuments() {
@@ -224,43 +245,63 @@ function isUnindexedDocument(item) {
 }
 
 function renderIndexes() {
-  els.deleteIndexBtn.disabled = !state.activeIndexId;
-  els.indexList.innerHTML = state.indexes.map((item) => {
-    const active = item.id === state.activeIndexId ? " is-active" : "";
-    return `
-      <button class="index-item${active}" type="button" data-index-id="${item.id}">
-        <span class="item-title">
-          <span>${escapeHtml(item.name || item.id)}</span>
-          ${statusPill(item.status)}
-        </span>
-        <span class="item-meta">${Number(item.document_count || 0)} docs · ${Number(item.chunk_count || 0)} chunks</span>
-      </button>
-    `;
-  }).join("");
+  const items = state.indexes.map((item) => {
+    const button = document.createElement("button");
+    button.className = `index-item${item.id === state.activeIndexId ? " is-active" : ""}`;
+    button.type = "button";
+    button.dataset.indexId = String(item.id || "");
+    const title = document.createElement("span");
+    title.className = "item-title";
+    const name = document.createElement("span");
+    name.textContent = item.name || item.id;
+    title.append(name, statusPill(item.status));
+    const meta = document.createElement("span");
+    meta.className = "item-meta";
+    meta.textContent = `${Number(item.document_count || 0)} docs · ${Number(item.chunk_count || 0)} chunks`;
+    button.append(title, meta);
+    return button;
+  });
+  replaceChildren(els.indexList, items);
 }
 
 function renderDocuments() {
   const docs = filteredDocuments();
-  els.documentList.innerHTML = docs.map((item) => {
-    const active = item.id === state.activeDocumentId ? " is-active" : "";
-    const selected = state.selectedDocumentIds.has(item.id);
-    const checked = selected ? " checked" : "";
-    const selectedClass = selected ? " is-selected" : "";
-    return `
-      <div class="doc-item${active}${selectedClass}">
-        <label class="doc-check" title="${escapeHtml(t("documents.selectTitle", {}, "Выбрать документ"))}">
-          <input class="doc-checkbox" type="checkbox" data-document-id="${item.id}"${checked}>
-        </label>
-        <button class="doc-main" type="button" data-document-id="${item.id}">
-          <span class="item-title">
-            <span>${escapeHtml(item.filename || item.id)}</span>
-            ${statusPill(item.status)}
-          </span>
-          <span class="item-meta">${Number(item.chunk_count || 0)} chunks · ${escapeHtml(item.source_path || item.stored_path || "")}</span>
-        </button>
-      </div>
-    `;
-  }).join("") || `<div class="empty" style="padding:14px">${escapeHtml(t("documents.empty", {}, "Документов пока нет."))}</div>`;
+  const nodes = docs.map((item) => {
+    const row = document.createElement("div");
+    row.className = `doc-item${item.id === state.activeDocumentId ? " is-active" : ""}${state.selectedDocumentIds.has(item.id) ? " is-selected" : ""}`;
+    const label = document.createElement("label");
+    label.className = "doc-check";
+    label.title = t("documents.selectTitle", {}, "Выбрать документ");
+    const checkbox = document.createElement("input");
+    checkbox.className = "doc-checkbox";
+    checkbox.type = "checkbox";
+    checkbox.dataset.documentId = String(item.id || "");
+    checkbox.checked = state.selectedDocumentIds.has(item.id);
+    label.append(checkbox);
+    const button = document.createElement("button");
+    button.className = "doc-main";
+    button.type = "button";
+    button.dataset.documentId = String(item.id || "");
+    const title = document.createElement("span");
+    title.className = "item-title";
+    const name = document.createElement("span");
+    name.textContent = item.filename || item.id;
+    title.append(name, statusPill(item.status));
+    const meta = document.createElement("span");
+    meta.className = "item-meta";
+    meta.textContent = `${Number(item.chunk_count || 0)} chunks · ${item.source_path || item.stored_path || ""}`;
+    button.append(title, meta);
+    row.append(label, button);
+    return row;
+  });
+  if (!nodes.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.style.padding = "14px";
+    empty.textContent = t("documents.empty", {}, "Документов пока нет.");
+    nodes.push(empty);
+  }
+  replaceChildren(els.documentList, nodes);
   renderBulkControls(docs);
 }
 
@@ -269,8 +310,7 @@ function renderDetails() {
   els.detailsEmpty.classList.toggle("is-hidden", Boolean(doc));
   els.detailsContent.classList.toggle("is-hidden", !doc);
   if (!doc) return;
-  els.detailName.textContent = doc.filename || doc.id;
-  els.detailStatus.innerHTML = statusPill(doc.status);
+  els.detailStatus.replaceChildren(statusPill(doc.status));
   els.detailChunks.textContent = String(doc.chunk_count || 0);
   els.detailHash.textContent = doc.file_hash || "";
   els.detailSource.textContent = doc.source_path || doc.stored_path || "";
@@ -326,17 +366,17 @@ function renderBulkControls(docs = filteredDocuments()) {
 
 function renderDefaultIndexOptions() {
   const selected = (state.config?.default_index_ids || [])[0] || "";
-  els.defaultIndexSelect.innerHTML = `<option value="">${escapeHtml(t("indexes.all", {}, "Все индексы"))}</option>` + state.indexes.map((item) => {
-    const label = item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id;
-    return `<option value="${escapeHtml(item.id)}">${escapeHtml(label)}</option>`;
-  }).join("");
+  replaceChildren(els.defaultIndexSelect, [
+    optionElement("", t("indexes.all", {}, "Все индексы")),
+    ...state.indexes.map((item) => optionElement(item.id, item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id)),
+  ]);
   els.defaultIndexSelect.value = selected;
   if (els.complianceIndexSelect) {
     const complianceSelected = (state.config?.compliance_index_ids || [])[0] || "";
-    els.complianceIndexSelect.innerHTML = `<option value="">${escapeHtml(t("indexes.default", {}, "Как индекс по умолчанию"))}</option>` + state.indexes.map((item) => {
-      const label = item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id;
-      return `<option value="${escapeHtml(item.id)}">${escapeHtml(label)}</option>`;
-    }).join("");
+    replaceChildren(els.complianceIndexSelect, [
+      optionElement("", t("indexes.default", {}, "Как индекс по умолчанию")),
+      ...state.indexes.map((item) => optionElement(item.id, item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id)),
+    ]);
     els.complianceIndexSelect.value = complianceSelected;
   }
 }
@@ -996,7 +1036,7 @@ async function saveSettings() {
   try {
     await api("/config", {method: "PUT", body: JSON.stringify(payload)});
     state.apiKey = payload.api_key || "";
-    window.localStorage.setItem("ziRagApiKey", state.apiKey);
+    window.sessionStorage.setItem("ziRagApiKey", state.apiKey);
     els.settingsDialog.close();
     await refreshAll();
     showToast(t("toast.settingsSaved", {}, "Настройки сохранены"));
@@ -1039,14 +1079,34 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-function setSettingsTab(tabName) {
+function setSettingsTab(tabName, focus = false) {
   const selected = String(tabName || "connection");
   document.querySelectorAll("[data-settings-tab]").forEach((node) => {
-    node.classList.toggle("is-active", node.dataset.settingsTab === selected);
+    const active = node.dataset.settingsTab === selected;
+    node.classList.toggle("is-active", active);
+    node.setAttribute("aria-selected", String(active));
+    node.tabIndex = active ? 0 : -1;
+    if (active && focus) node.focus();
   });
   document.querySelectorAll("[data-settings-pane]").forEach((node) => {
-    node.classList.toggle("is-active", node.dataset.settingsPane === selected);
+    const active = node.dataset.settingsPane === selected;
+    node.classList.toggle("is-active", active);
+    node.hidden = !active;
   });
+}
+
+function handleSettingsTabKeydown(event) {
+  const tabs = [...document.querySelectorAll("[data-settings-tab]")];
+  const current = tabs.indexOf(event.target);
+  if (current < 0) return;
+  let next = current;
+  if (event.key === "ArrowRight") next = (current + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = tabs.length - 1;
+  else return;
+  event.preventDefault();
+  setSettingsTab(tabs[next].dataset.settingsTab, true);
 }
 
 const WIZARD_LAST_STEP = 5;
@@ -1156,15 +1216,12 @@ function renderWizardIndexOptions(selected) {
   if (!select) return;
   const current = String(selected || "").trim();
   const emptyLabel = state.locale === "en" ? "No index selected" : "Индекс не выбран";
-  const options = [`<option value="">${escapeHtml(emptyLabel)}</option>`];
+  const options = [optionElement("", emptyLabel)];
   if (current && !state.indexes.some((item) => item.id === current)) {
-    options.push(`<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`);
+    options.push(optionElement(current, current));
   }
-  options.push(...state.indexes.map((item) => {
-    const selectedAttr = item.id === current ? " selected" : "";
-    return `<option value="${escapeHtml(item.id)}"${selectedAttr}>${escapeHtml(item.name || item.id)}</option>`;
-  }));
-  select.innerHTML = options.join("");
+  options.push(...state.indexes.map((item) => optionElement(item.id, item.name || item.id)));
+  replaceChildren(select, options);
   select.value = current;
 }
 
@@ -1340,7 +1397,7 @@ async function finishWizard() {
     const result = await api("/config/wizard", {method: "POST", body: JSON.stringify(payload)});
     state.config = result;
     state.apiKey = payload.api_key || "";
-    window.localStorage.setItem("ziRagApiKey", state.apiKey);
+    window.sessionStorage.setItem("ziRagApiKey", state.apiKey);
     els.wizardDialog.close();
     await refreshAll();
     const backup = result.backup_file ? ` Backup: ${result.backup_file}` : "";
@@ -1468,6 +1525,7 @@ function wire() {
     if (!tab) return;
     setSettingsTab(tab.dataset.settingsTab);
   });
+  els.settingsDialog.querySelector("[role=tablist]").addEventListener("keydown", handleSettingsTabKeydown);
   els.wizardBackBtn.addEventListener("click", () => {
     wizardStep = Math.max(0, wizardStep - 1);
     renderWizardStep();

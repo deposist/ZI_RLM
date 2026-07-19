@@ -1,0 +1,5 @@
+-r requirements-pdf.txt
+easyocr>=1.7.2
+torch>=2.11.0
+torchvision>=0.26.0
+opencv-python-headless>=4.13.0

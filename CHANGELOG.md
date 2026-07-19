@@ -4,6 +4,29 @@ All notable changes to ZI_RLM are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) (`0.x` tags are prereleases).
 Per-release detail lives in `RELEASE_NOTES_<version>.md`.
 
+## [1.0.1] — 2026-07-19
+
+Maintenance release covering startup safety, bounded background work, clearer health checks, and web UI safety. Existing indexes and configuration remain compatible. See `RELEASE_NOTES_1.0.1.md` for full details.
+
+### Security
+- API-provided identifiers and statuses are rendered with DOM APIs rather than HTML strings.
+- The admin UI stores its API key in session storage and retries an HTTP 401 only once.
+
+### Fixed
+- First-run runtime and config initialization is serialized. Config writes use unique temporary files and atomic replacement.
+- Deleting an index removes it from both default and compliance settings.
+- Heavy indexing jobs run through a bounded worker queue. A full queue returns HTTP 429 instead of retaining orphaned work.
+- `/health/live`, `/health/ready`, and `/health/full` separate process health from SQLite and external services. Deep probes are cached for 15 seconds.
+
+### UI
+- Settings tabs now expose tab/tabpanel semantics and support Left, Right, Home, and End keys.
+- Desktop and mobile layouts were checked for horizontal overflow.
+
+### Tooling
+- CI now runs behavioral tests alongside Ruff, Mypy, and the bundle build.
+- Dependencies are split into core, PDF, Office, CPU OCR, GPU OCR, and development sets.
+- Starlette tests use `httpx2`, removing the deprecated `httpx` fallback.
+
 ## [1.0.0] — 2026-06-16
 
 First **stable** release. Consolidates the `0.9.x`–`0.11.x` prereleases into a

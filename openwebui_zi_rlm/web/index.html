@@ -27,7 +27,7 @@
       <div class="panel-head">
         <h2 data-i18n="indexes.title">Индексы</h2>
         <div class="index-actions">
-          <button id="newIndexBtn" type="button">+</button>
+          <button id="newIndexBtn" type="button" aria-label="Создать индекс" data-i18n-aria-label="actions.createIndex">+</button>
           <button id="deleteIndexBtn" type="button" class="danger" disabled data-i18n="actions.delete">Удалить</button>
         </div>
       </div>
@@ -115,24 +115,24 @@
     <form method="dialog" class="settings-card">
       <div class="panel-head">
         <h2 data-i18n="settings.title">Настройки</h2>
-        <button value="cancel" type="submit">×</button>
+        <button value="cancel" type="submit" aria-label="Закрыть" data-i18n-aria-label="actions.close">×</button>
       </div>
       <div class="settings-shell">
-        <nav class="settings-tabs" aria-label="Settings sections">
-          <button class="settings-tab is-active" type="button" data-settings-tab="connection">Подключение</button>
-          <button class="settings-tab" type="button" data-settings-tab="embeddings">Embeddings</button>
-          <button class="settings-tab" type="button" data-settings-tab="indexing">Индексирование</button>
-          <button class="settings-tab" type="button" data-settings-tab="retrieval">RAG</button>
-          <button class="settings-tab" type="button" data-settings-tab="generation">Генерация</button>
-          <button class="settings-tab" type="button" data-settings-tab="rlm">RLM</button>
-          <button class="settings-tab" type="button" data-settings-tab="compliance">Compliance</button>
-          <button class="settings-tab" type="button" data-settings-tab="attachments">Вложения</button>
-          <button class="settings-tab" type="button" data-settings-tab="ocr">OCR</button>
-          <button class="settings-tab" type="button" data-settings-tab="synonyms" data-i18n="synonyms.title">Синонимы запросов</button>
+        <nav class="settings-tabs" role="tablist" aria-label="Settings sections">
+          <button id="settings-tab-connection" class="settings-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="settings-pane-connection" tabindex="0" data-settings-tab="connection">Подключение</button>
+          <button id="settings-tab-embeddings" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-embeddings" tabindex="-1" data-settings-tab="embeddings">Embeddings</button>
+          <button id="settings-tab-indexing" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-indexing" tabindex="-1" data-settings-tab="indexing">Индексирование</button>
+          <button id="settings-tab-retrieval" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-retrieval" tabindex="-1" data-settings-tab="retrieval">RAG</button>
+          <button id="settings-tab-generation" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-generation" tabindex="-1" data-settings-tab="generation">Генерация</button>
+          <button id="settings-tab-rlm" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-rlm" tabindex="-1" data-settings-tab="rlm">RLM</button>
+          <button id="settings-tab-compliance" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-compliance" tabindex="-1" data-settings-tab="compliance">Compliance</button>
+          <button id="settings-tab-attachments" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-attachments" tabindex="-1" data-settings-tab="attachments">Вложения</button>
+          <button id="settings-tab-ocr" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-ocr" tabindex="-1" data-settings-tab="ocr">OCR</button>
+          <button id="settings-tab-synonyms" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-pane-synonyms" tabindex="-1" data-settings-tab="synonyms" data-i18n="synonyms.title">Синонимы запросов</button>
         </nav>
 
         <div class="settings-content">
-          <section class="settings-pane is-active" data-settings-pane="connection">
+          <section id="settings-pane-connection" class="settings-pane is-active" role="tabpanel" aria-labelledby="settings-tab-connection" data-settings-pane="connection">
             <h3>Подключение</h3>
             <div class="settings-grid">
               <label>Ollama URL <input id="ollamaUrlInput" type="url"></label>
@@ -145,7 +145,7 @@
             <label>Allowed source roots <textarea id="allowedRootsInput" rows="3"></textarea></label>
           </section>
 
-          <section class="settings-pane" data-settings-pane="embeddings">
+          <section id="settings-pane-embeddings" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-embeddings" data-settings-pane="embeddings">
             <h3>Embeddings</h3>
             <div class="settings-grid">
               <label>Provider
@@ -173,7 +173,7 @@
             <label>Document prefix <textarea id="embeddingDocumentPrefixInput" rows="2"></textarea></label>
           </section>
 
-          <section class="settings-pane" data-settings-pane="indexing">
+          <section id="settings-pane-indexing" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-indexing" data-settings-pane="indexing">
             <h3>Индексирование</h3>
             <label>Индекс RAG по умолчанию <select id="defaultIndexSelect"></select></label>
             <div class="settings-grid">
@@ -193,7 +193,7 @@
             </div>
           </section>
 
-          <section class="settings-pane" data-settings-pane="retrieval">
+          <section id="settings-pane-retrieval" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-retrieval" data-settings-pane="retrieval">
             <h3>OpenWebUI RAG</h3>
             <div class="settings-toggles">
               <label><input id="ragEnabledInput" type="checkbox"> RAG включён</label>
@@ -222,31 +222,16 @@
             <label>Context template <textarea id="contextTemplateInput" rows="4"></textarea></label>
           </section>
 
-          <section class="settings-pane" data-settings-pane="generation">
+          <section id="settings-pane-generation" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-generation" data-settings-pane="generation">
             <h3>Генерация</h3>
             <div class="settings-grid">
-              <label>Provider
-                <select id="deepGenerationProviderInput">
-                  <option value="ollama">Ollama</option>
-                  <option value="openai">OpenAI-compatible</option>
-                </select>
-              </label>
-              <label>Generation API URL <input id="deepGenerationBaseUrlInput" type="url" placeholder="http://127.0.0.1:8081/v1"></label>
+              <label>Provider <select id="deepGenerationProviderInput"><option value="ollama">Ollama</option><option value="openai">OpenAI-compatible</option></select></label>
+              <label>Generation API URL <input id="deepGenerationBaseUrlInput" type="url"></label>
               <label>Generation API key <input id="deepGenerationApiKeyInput" type="password" autocomplete="off"></label>
-              <div class="field-action">
-                <button id="refreshGenerationModelsBtn" type="button">Обновить модели</button>
-                <span id="generationModelsStatus" class="models-status"></span>
-              </div>
+              <div class="field-action"><button id="refreshGenerationModelsBtn" type="button">Обновить модели</button><span id="generationModelsStatus" class="models-status"></span></div>
               <label>Deep model <select id="deepGenerationModelInput"></select></label>
               <label>RLM model <select id="rlmGenerationModelInput"></select></label>
               <label>Compliance model <select id="complianceGenerationModelInput"></select></label>
-            </div>
-            <div class="settings-toggles">
-              <label><input id="deepAnalysisEnabledInput" type="checkbox"> Auto deep для сложных вопросов</label>
-              <label><input id="deepFinalAnswerInput" type="checkbox"> Финальный ответ делает sidecar</label>
-              <label><input id="deepForceAllInput" type="checkbox"> Deep для каждого вопроса</label>
-            </div>
-            <div class="settings-grid">
               <label>Deep top K <input id="deepTopKInput" type="number" min="1"></label>
               <label>Max batches <input id="deepMaxBatchesInput" type="number" min="1"></label>
               <label>Batch chars <input id="deepBatchCharsInput" type="number" min="1500"></label>
@@ -254,95 +239,40 @@
               <label>Final tokens <input id="deepFinalTokensInput" type="number" min="256"></label>
               <label>Timeout sec <input id="deepTimeoutInput" type="number" min="60"></label>
             </div>
+            <div class="settings-toggles"><label><input id="deepAnalysisEnabledInput" type="checkbox"> Auto deep</label><label><input id="deepFinalAnswerInput" type="checkbox"> Финальный ответ sidecar</label><label><input id="deepForceAllInput" type="checkbox"> Deep всегда</label></div>
             <label>Auto deep trigger phrases <textarea id="deepTriggerPhrasesInput" rows="4"></textarea></label>
           </section>
 
-          <section class="settings-pane" data-settings-pane="rlm">
+          <section id="settings-pane-rlm" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-rlm" data-settings-pane="rlm">
             <h3>RLM</h3>
-            <div class="settings-toggles">
-              <label><input id="rlmEnabledInput" type="checkbox"> RLM включён</label>
-              <label><input id="rlmAutoEnabledInput" type="checkbox"> Auto-RLM для сложных вопросов</label>
-              <label><input id="rlmFallbackEnabledInput" type="checkbox"> Fallback retrieval при ошибке</label>
-              <label><input id="rlmTraceVisibleInput" type="checkbox"> Показывать trace</label>
-            </div>
-            <div class="settings-grid">
-              <label>Max depth <input id="rlmMaxDepthInput" type="number" min="0" max="8"></label>
-              <label>Max steps <input id="rlmMaxStepsInput" type="number" min="1"></label>
-              <label>Timeout sec <input id="rlmTimeoutInput" type="number" min="60"></label>
-            </div>
+            <div class="settings-toggles"><label><input id="rlmEnabledInput" type="checkbox"> RLM включён</label><label><input id="rlmAutoEnabledInput" type="checkbox"> Auto-RLM</label><label><input id="rlmFallbackEnabledInput" type="checkbox"> Fallback retrieval</label><label><input id="rlmTraceVisibleInput" type="checkbox"> Показывать trace</label></div>
+            <div class="settings-grid"><label>Max depth <input id="rlmMaxDepthInput" type="number" min="0" max="8"></label><label>Max steps <input id="rlmMaxStepsInput" type="number" min="1"></label><label>Timeout sec <input id="rlmTimeoutInput" type="number" min="60"></label></div>
             <label>Auto RLM trigger phrases <textarea id="rlmTriggerPhrasesInput" rows="4"></textarea></label>
           </section>
 
-          <section class="settings-pane" data-settings-pane="compliance">
+          <section id="settings-pane-compliance" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-compliance" data-settings-pane="compliance">
             <h3>Compliance Check</h3>
-            <div class="settings-toggles">
-              <label><input id="complianceEnabledInput" type="checkbox"> Проверка вложений включена</label>
-              <label><input id="complianceAutoInput" type="checkbox"> Авто-проверка вложений</label>
-              <label><input id="complianceAllowUserIndexInput" type="checkbox"> Разрешить user override index</label>
-            </div>
-            <label>Индекс НМД для проверки <select id="complianceIndexSelect"></select></label>
-            <div class="settings-grid">
-              <label>Max files <input id="complianceMaxFilesInput" type="number" min="1"></label>
-              <label>Max file MB <input id="complianceMaxFileMbInput" type="number" min="1"></label>
-              <label>Section chars <input id="complianceSectionCharsInput" type="number" min="1500"></label>
-              <label>Max sections <input id="complianceMaxSectionsInput" type="number" min="1"></label>
-              <label>Requirement top K <input id="complianceTopKInput" type="number" min="1"></label>
-              <label>Timeout sec <input id="complianceTimeoutInput" type="number" min="60"></label>
-            </div>
+            <div class="settings-toggles"><label><input id="complianceEnabledInput" type="checkbox"> Проверка включена</label><label><input id="complianceAutoInput" type="checkbox"> Авто-проверка</label></div>
+            <label>Индекс НМД <select id="complianceIndexSelect"></select></label>
+            <div class="settings-grid"><label>Max files <input id="complianceMaxFilesInput" type="number" min="1"></label><label>Max file MB <input id="complianceMaxFileMbInput" type="number" min="1"></label><label>Section chars <input id="complianceSectionCharsInput" type="number" min="1500"></label><label>Max sections <input id="complianceMaxSectionsInput" type="number" min="1"></label><label>Requirement top K <input id="complianceTopKInput" type="number" min="1"></label><label>Timeout sec <input id="complianceTimeoutInput" type="number" min="60"></label></div>
             <label>Trigger phrases <textarea id="complianceTriggerPhrasesInput" rows="4"></textarea></label>
           </section>
 
-          <section class="settings-pane" data-settings-pane="attachments">
-            <h3>Chat Attachments</h3>
-            <div class="settings-toggles">
-              <label><input id="chatAttachmentsEnabledInput" type="checkbox"> Индексировать вложения чата</label>
-            </div>
-            <div class="settings-grid">
-              <label>Index prefix <input id="chatAttachmentIndexPrefixInput" type="text"></label>
-              <label>Max files <input id="chatAttachmentMaxFilesInput" type="number" min="1"></label>
-              <label>Max file MB <input id="chatAttachmentMaxFileMbInput" type="number" min="1"></label>
-              <label>Timeout sec <input id="chatAttachmentTimeoutInput" type="number" min="60"></label>
-            </div>
+          <section id="settings-pane-attachments" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-attachments" data-settings-pane="attachments">
+            <h3>Chat Attachments</h3><label><input id="chatAttachmentsEnabledInput" type="checkbox"> Индексировать вложения</label>
+            <div class="settings-grid"><label>Index prefix <input id="chatAttachmentIndexPrefixInput" type="text"></label><label>Max files <input id="chatAttachmentMaxFilesInput" type="number" min="1"></label><label>Max file MB <input id="chatAttachmentMaxFileMbInput" type="number" min="1"></label><label>Timeout sec <input id="chatAttachmentTimeoutInput" type="number" min="60"></label></div>
           </section>
 
-          <section class="settings-pane" data-settings-pane="ocr">
-            <h3>OCR</h3>
-            <div class="settings-toggles">
-              <label><input id="ocrInput" type="checkbox"> OCR для PDF</label>
-              <label><input id="ocrGpuInput" type="checkbox"> OCR на GPU</label>
-            </div>
-            <div class="settings-grid ocr-settings-grid">
-              <label>OCR engine
-                <select id="ocrEngineInput">
-                  <option value="easyocr">EasyOCR GPU</option>
-                  <option value="auto">Auto</option>
-                  <option value="tesseract">Tesseract CPU</option>
-                </select>
-              </label>
-              <label>OCR CUDA device <input id="ocrGpuDeviceInput" type="text" placeholder="0 или cuda:0"></label>
-              <label>PDF render scale <input id="pdfRenderScaleInput" type="number" min="0.1" step="0.1"></label>
-              <label>OCR model storage <input id="ocrModelStorageInput" type="text"></label>
-              <label>OCR languages <input id="ocrLanguagesInput" type="text"></label>
-            </div>
+          <section id="settings-pane-ocr" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-ocr" data-settings-pane="ocr">
+            <h3>OCR</h3><div class="settings-toggles"><label><input id="ocrInput" type="checkbox"> OCR для PDF</label><label><input id="ocrGpuInput" type="checkbox"> OCR на GPU</label></div>
+            <div class="settings-grid ocr-settings-grid"><label>OCR engine <select id="ocrEngineInput"><option value="easyocr">EasyOCR GPU</option><option value="auto">Auto</option><option value="tesseract">Tesseract CPU</option></select></label><label>OCR CUDA device <input id="ocrGpuDeviceInput" type="text"></label><label>PDF render scale <input id="pdfRenderScaleInput" type="number" min="0.1" step="0.1"></label><label>OCR model storage <input id="ocrModelStorageInput" type="text"></label><label>OCR languages <input id="ocrLanguagesInput" type="text"></label></div>
             <button id="clearOcrCacheBtn" type="button">Очистить OCR GPU cache</button>
           </section>
 
-          <section class="settings-pane" data-settings-pane="synonyms">
-            <h3 data-i18n="synonyms.title">Синонимы запросов</h3>
-            <div class="settings-toggles">
-              <label><input id="autoExtractSynonymsInput" type="checkbox"> <span data-i18n="synonyms.autoExtract">Автоизвлечение при индексации</span></label>
-            </div>
-            <div class="settings-grid">
-              <label><span data-i18n="synonyms.modelLabel">Модель для извлечения</span>
-                <input id="autoExtractSynonymsModelInput" type="text" placeholder="local-llama">
-              </label>
-              <label><span data-i18n="synonyms.maxCharsLabel">Макс. символов текста</span>
-                <input id="autoExtractSynonymsMaxCharsInput" type="number" min="1000" max="50000" step="1000">
-              </label>
-            </div>
-            <label><span data-i18n="synonyms.jsonLabel">JSON синонимов</span>
-              <textarea id="querySynonymsInput" rows="8" placeholder='{ "кспд": ["корпоративная сеть передачи данных"] }'></textarea>
-            </label>
+          <section id="settings-pane-synonyms" class="settings-pane" role="tabpanel" aria-labelledby="settings-tab-synonyms" data-settings-pane="synonyms">
+            <h3 data-i18n="synonyms.title">Синонимы запросов</h3><label><input id="autoExtractSynonymsInput" type="checkbox"> <span data-i18n="synonyms.autoExtract">Автоизвлечение</span></label>
+            <div class="settings-grid"><label><span data-i18n="synonyms.modelLabel">Модель</span><input id="autoExtractSynonymsModelInput" type="text"></label><label><span data-i18n="synonyms.maxCharsLabel">Макс. символов</span><input id="autoExtractSynonymsMaxCharsInput" type="number" min="1000" max="50000" step="1000"></label></div>
+            <label><span data-i18n="synonyms.jsonLabel">JSON синонимов</span><textarea id="querySynonymsInput" rows="8"></textarea></label>
           </section>
         </div>
       </div>

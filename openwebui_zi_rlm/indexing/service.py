@@ -11,7 +11,7 @@ import secrets
 import shutil
 import threading
 import time
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any, Callable
 
@@ -264,6 +264,10 @@ class IndexingDeadlineExceeded(TimeoutError):
     pass
 
 
+class JobQueueFull(RuntimeError):
+    pass
+
+
 class RagService:
     def __init__(
         self,
@@ -290,6 +294,46 @@ class RagService:
         self._metrics_lock = threading.Lock()
         self._rebuild_debounce_condition = threading.Condition()
         self._rebuild_debounce: dict[str, dict[str, Any]] = {}
+        self._job_slots = threading.BoundedSemaphore(
+            int(config.indexing_max_workers) + int(config.indexing_max_queue_size)
+        )
+        self._job_executor = ThreadPoolExecutor(
+            max_workers=int(config.indexing_max_workers),
+            thread_name_prefix="zi-rlm-index",
+        )
+        self._job_futures: dict[str, Future[None]] = {}
+        self._job_futures_lock = threading.Lock()
+        self._ocr_slots = threading.BoundedSemaphore(int(config.ocr_max_workers))
+
+    def submit_job(self, job_id: str, func: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
+        """Queue an indexing job without exceeding the configured worker/queue bound."""
+        if not self._job_slots.acquire(blocking=False):
+            self.registry.update_job(
+                job_id,
+                JobStatus.FAILED,
+                message="Job rejected",
+                error="Indexing queue is full",
+                finished=True,
+            )
+            raise JobQueueFull("Indexing queue is full")
+        try:
+            future = self._job_executor.submit(self.run_job, job_id, func, *args, **kwargs)
+        except BaseException:
+            self._job_slots.release()
+            raise
+        with self._job_futures_lock:
+            self._job_futures[job_id] = future
+
+        def release_slot(done: Future[None]) -> None:
+            with self._job_futures_lock:
+                self._job_futures.pop(job_id, None)
+            self._job_slots.release()
+
+        future.add_done_callback(release_slot)
+
+    def close(self) -> None:
+        self._job_executor.shutdown(wait=True, cancel_futures=True)
+        self.registry.close()
 
     def _extract_json_from_llm_response(self, text: str) -> str:
         """Extract JSON object string from LLM response that may contain markdown or prose."""
@@ -1093,7 +1137,14 @@ class RagService:
             document_path = self._document_path(document)
             self._job_message(job_id, self._extraction_message(document_path))
             started = time.perf_counter()
-            text = extract_text(document_path, self.config)
+            ocr_required = document_path.suffix.lower() == ".pdf" and bool(self.config.enable_ocr)
+            if ocr_required:
+                self._ocr_slots.acquire()
+            try:
+                text = extract_text(document_path, self.config)
+            finally:
+                if ocr_required:
+                    self._ocr_slots.release()
             timings["extraction_sec"] = time.perf_counter() - started
             if getattr(self.config, "auto_extract_synonyms", True) and text:
                 llm_synonyms = self._extract_synonyms_via_llm(text)

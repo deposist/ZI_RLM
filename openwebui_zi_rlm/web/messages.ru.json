@@ -1,6 +1,8 @@
 {
   "actions.add": "Добавить",
   "actions.addPath": "Добавить путь",
+  "actions.close": "Закрыть",
+  "actions.createIndex": "Создать индекс",
   "actions.cancel": "Отмена",
   "actions.create": "Создать",
   "actions.delete": "Удалить",
@@ -23,6 +25,7 @@
   "details.error": "Ошибка",
   "details.source": "Источник",
   "details.status": "Статус",
+  "errors.requestInProgress": "Запрос уже выполняется",
   "documents.allStatuses": "Все статусы",
   "documents.chooseIndex": "Выберите индекс",
   "documents.empty": "Документов пока нет.",

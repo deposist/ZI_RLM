@@ -1,0 +1,2 @@
+-r requirements-pdf.txt
+pytesseract>=0.3.10

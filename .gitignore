@@ -1,42 +1,95 @@
+# Python bytecode and tool caches
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 
-openwebui_zi_rlm_storage/
-**/openwebui_zi_rlm_storage/
-*.sqlite
-*.sqlite-*
-uploads/
-indexes/
-
-.env
+# Virtual environments and local package state
 .venv/
 venv/
-dist/
-build/
+env/
+ENV/
 *.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# Build and generated distribution artifacts
+build/
+dist/
+wheelhouse/
 openwebui_zi_rlm_bundle.zip
 
-# Internal review/planning notes (not for public repo)
+# ZI_RLM runtime data (configs, uploads, indexes, SQLite/WAL files)
+openwebui_zi_rlm_storage/
+**/openwebui_zi_rlm_storage/
+.smoke_storage/
+uploads/
+indexes/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Secrets and machine-local launch configuration
+.env
+.env.*
+!.env.example
+!.env.template
+.zi_rlm_launch.conf
+.zi_rlm_launch.conf.*
+*.local.json
+*.secret
+*.secrets
+
+# Logs, temporary files, backups, and crash output
+*.log
+*.pid
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*.orig
+*.rej
+*.stackdump
+~$*
+
+# Editors and operating-system metadata
+.idea/
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+.vs/
+*.code-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# JavaScript tooling, if used for UI checks
+node_modules/
+.npm/
+.yarn/
+.pnpm-store/
+
+# Internal agent state, audits, and implementation planning
+CLAUDE.md
 REVIEW_PLAN.md
 REVIEW_PROMPT*.md
 RLM_CONTEXT.md
 CODE_AUDIT_*.md
 .agents/
+.claude/
 .codex/
 .omo/
-.claude/settings.local.json
 
-# Keep future draft notes local until that version is actually released
-RELEASE_NOTES_0.9.1.md
-
-# Kept local only — not for the public repo (ordinary users don't need these)
-CLAUDE.md
-tests/
-RELEASE_NOTES_0.9.0.md
-RELEASE_NOTES_0.10.0.md
-RELEASE_NOTES_0.11.0.md
+# Keep source, public documentation, CI, dependency manifests, and tests tracked.
