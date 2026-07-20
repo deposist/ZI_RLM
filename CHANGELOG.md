@@ -4,6 +4,17 @@ All notable changes to ZI_RLM are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/) (`0.x` tags are prereleases).
 Per-release detail lives in `RELEASE_NOTES_<version>.md`.
 
+## [1.0.2] — 2026-07-20
+
+Patch release for the Compliance settings panel. The JavaScript expected a user-index override checkbox that was missing from the page, so opening Settings could fail before the form finished loading. This release restores that control and keeps existing indexes and configuration compatible. See `RELEASE_NOTES_1.0.2.md` for details.
+
+### Fixed
+- Restored the `complianceAllowUserIndexInput` checkbox used to load and save `compliance_allow_user_index_override`.
+- Prevented the Compliance settings panel from failing with a null `.checked` access.
+
+### Verification
+- Checked every element registered by the admin UI against the IDs present in `index.html`: all 154 elements resolve.
+
 ## [1.0.1] — 2026-07-19
 
 Maintenance release covering startup safety, bounded background work, clearer health checks, and web UI safety. Existing indexes and configuration remain compatible. See `RELEASE_NOTES_1.0.1.md` for full details.
